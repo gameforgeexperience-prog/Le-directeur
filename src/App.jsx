@@ -226,7 +226,6 @@ function usePeek() {
 
 function Pool({ state, act, draft, setDraft }) {
   const [tab, setTab] = useState('write')
-  const [open, peek] = usePeek()
   const { text, kind, targets } = draft
   const set = (patch) => setDraft((d) => ({ ...d, ...patch }))
   const toggle = (id) => set({ targets: targets.includes(id) ? targets.filter((t) => t !== id) : [...targets, id] })
@@ -254,10 +253,9 @@ function Pool({ state, act, draft, setDraft }) {
               <button key={p.id} className={targets.includes(p.id) ? 'on' : ''} aria-pressed={targets.includes(p.id)} onClick={() => toggle(p.id)}>{p.name}</button>
             ))}
           </div>
-          <label htmlFor="text">Ta carte (masquée)</label>
-          <textarea id="text" className={open ? '' : 'secret'} rows={3} maxLength={300} value={text}
+          <label htmlFor="text">Ta carte</label>
+          <textarea id="text" rows={3} maxLength={300} value={text}
             autoComplete="off" autoCorrect="off" spellCheck={false} onChange={(e) => set({ text: e.target.value })} />
-          <button className="btn small" {...peek}>Maintiens pour relire</button>
           <button className="btn primary" disabled={!text.trim()} onClick={add}>Glisser dans la pioche</button>
         </>
       )}
@@ -279,6 +277,10 @@ function MyCards({ cards }) {
 // Director only.
 function Send({ state, act }) {
   const [delay, setDelay] = useState('random')
+  const [minutes, setMinutes] = useState('20')
+  const [open, peek] = usePeek()
+  const seconds = delay === 'random' ? null
+    : delay === 'custom' ? Math.min(60, Math.max(0, Math.round(Number(minutes) || 0))) * 60 : Number(delay)
   const { sent, pool, players, round } = state
   const full = sent.count >= round.limit
   return (
@@ -289,13 +291,25 @@ function Send({ state, act }) {
         <option value="0">Tout de suite</option>
         <option value="random">Surprise (30 s à 2 min)</option>
         {[3, 5, 10, 15].map((m) => <option key={m} value={m * 60}>Dans {m} min</option>)}
+        <option value="custom">Autre durée…</option>
       </select>
-      {sent.waiting.length > 0 && <ul>{sent.waiting.map((c, i) => <li key={i}><span>{c}</span><span className="muted">en route</span></li>)}</ul>}
+      {delay === 'custom' && (
+        <>
+          <label htmlFor="minutes">Dans combien de minutes (60 max)</label>
+          <input id="minutes" type="number" inputMode="numeric" min="0" max="60" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
+        </>
+      )}
+      {sent.waiting.length > 0 && (
+        <>
+          <ul>{sent.waiting.map((c, i) => <li key={i}><span>{open ? c : '••••••••••••'}</span><span className="muted">en route</span></li>)}</ul>
+          <button className="btn small" {...peek}>Maintiens pour relire</button>
+        </>
+      )}
       {!full && pool.map((card) => (
         <div key={card.id} className="panel">
           <p><span className="tag">{KIND[card.kind]}</span> <span className="muted">{targetLabel(card.targets, players)}</span></p>
           <p>{card.content}</p>
-          <button className="btn small" onClick={() => act('send_card', { p_card: card.id, p_delay: delay === 'random' ? null : Number(delay) })}>Envoyer</button>
+          <button className="btn small" onClick={() => act('send_card', { p_card: card.id, p_delay: seconds })}>Envoyer</button>
         </div>
       ))}
     </>
