@@ -30,8 +30,12 @@ export function useGame() {
       await signIn()
       const visibleState = await rpc('get_state', { p_code: code })
       const testMode = new URLSearchParams(window.location.search).get('test') === '1'
-      const debug = testMode ? await rpc('get_debug_state', { p_code: code }) : null
-      setState({ ...visibleState, ...(debug ? { debug } : {}) })
+      let debug = null
+      if (testMode) {
+        try { debug = await rpc('get_debug_state', { p_code: code }) }
+        catch (e) { debug = { error: e.message } }
+      }
+      setState({ ...visibleState, ...(testMode ? { debug } : {}) })
     } catch (e) {
       setError(e.message)
     }
