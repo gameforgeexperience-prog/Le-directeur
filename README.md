@@ -1,24 +1,24 @@
 # Le Directeur
 
-**Le Directeur** est un jeu de soirée conçu pour 5 à 8 joueurs. Un joueur reçoit secrètement le rôle de Directeur et orchestre les défis ; les autres jouent sans connaître son identité et tentent de le démasquer.
+**Le Directeur** est un jeu de soirée pour 5 à 8 joueurs. Un joueur reçoit secrètement le rôle de Directeur et orchestre les défis ; les autres tentent de le démasquer.
 
-> **État du projet : première version jouable.** Salon par code, rôles secrets, pioche, cartes programmées, joker, devinette de l'auteur, vote et classement. Testée en local avec une base simulée, pas encore sur un vrai projet Supabase ni sur de vrais téléphones.
+> **État du projet : MVP multijoueur en cours de validation.** Le dépôt contient maintenant le parcours de jeu et les fonctions Supabase (salon, rôles, pioche, manches, joker, devinette de l'auteur, vote et scores). Le fonctionnement réel à plusieurs téléphones reste à valider sur le projet Supabase et sur GitHub Pages.
 
-## Mettre en ligne
+## Démarrage rapide
 
-1. Supabase → **Authentication → Sign In / Providers** : activer **Anonymous sign-ins**.
-2. Supabase → **SQL Editor** : exécuter `supabase/migrations/20261230163853_initial_game_schema.sql` (sauf s'il est déjà appliqué), puis `20261230220000_gameplay.sql`.
-3. GitHub → **Settings → Secrets and variables → Actions → Variables** : créer `VITE_SUPABASE_URL` et `VITE_SUPABASE_PUBLISHABLE_KEY`.
-4. GitHub → **Settings → Pages → Source : GitHub Actions**, puis fusionner dans `main`.
-
-Pour tester seul sur un ordinateur : ouvrir cinq onglets avec `?p=1` à `?p=5` à la fin de l'adresse.
+1. Configure Supabase (voir [Configuration Supabase](#configuration-supabase)).
+2. Applique les deux migrations SQL dans l'ordre si elles ne sont pas déjà présentes.
+3. Configure les variables GitHub Actions pour le déploiement.
+4. Déploie l'application et teste d'abord avec plusieurs onglets, puis avec plusieurs téléphones.
 
 ## Règles de cette version
 
 - 5 à 8 joueurs ; 3 ou 5 cartes par manche.
-- La carte suivante attend que la précédente soit validée (pause automatique).
-- Un seul vote juste démasque le Directeur.
-- Pas de notification système : la page doit rester ouverte pour sonner (l'écran reste allumé pendant la manche quand le navigateur le permet).
+- Le rôle de Directeur est attribué secrètement et chaque joueur doit l'avoir occupé avant la fin de la partie.
+- La carte suivante attend la fin de la carte en cours et de sa fenêtre de devinette.
+- Un seul vote correct suffit à démasquer le Directeur.
+- Le joker permet de passer une carte qui vise le joueur.
+- L'application actualise l'état via Broadcast et une vérification périodique ; les pages doivent rester ouvertes pendant la partie.
 
 ## Sommaire
 
@@ -27,27 +27,26 @@ Pour tester seul sur un ordinateur : ouvrir cinq onglets avec `?p=1` à `?p=5` �
 - [Commandes disponibles](#commandes-disponibles)
 - [Configuration Supabase](#configuration-supabase)
 - [Déploiement sur GitHub Pages](#déploiement-sur-github-pages)
+- [Tester une partie](#tester-une-partie)
 - [Structure du dépôt](#structure-du-dépôt)
-- [Sécurité](#sécurité)
+- [Sécurité et limites connues](#sécurité-et-limites-connues)
 
 ## Technologies
 
 - **React 19** pour l'interface.
 - **Vite 6** pour le serveur de développement et la compilation.
 - **Tailwind CSS 4** pour les styles.
-- **Supabase** (client JavaScript) pour la future base PostgreSQL, l'authentification et la synchronisation temps réel.
-- **GitHub Actions et GitHub Pages** pour la compilation et l'hébergement du site de test.
+- **Supabase** : Auth anonyme, PostgreSQL, fonctions RPC et Broadcast.
+- **GitHub Actions et GitHub Pages** pour la compilation et l'hébergement.
 
 ## Lancer le projet en local
 
 ### Prérequis
 
-- Node.js 22 (version utilisée par le workflow de déploiement).
+- Node.js 22.
 - npm.
 
 ### Installation
-
-Clone le dépôt, puis place-toi dans son dossier :
 
 ~~~bash
 git clone https://github.com/gameforgeexperience-prog/Le-directeur.git
@@ -55,7 +54,7 @@ cd Le-directeur
 npm install
 ~~~
 
-Crée ensuite le fichier local d'environnement à partir du modèle.
+Crée le fichier d'environnement local :
 
 Sur macOS ou Linux :
 
@@ -69,68 +68,105 @@ Sur Windows PowerShell :
 Copy-Item .env.example .env.local
 ~~~
 
-Puis démarre le serveur :
+Renseigne ensuite les valeurs Supabase dans `.env.local` (voir ci-dessous), puis lance :
 
 ~~~bash
 npm run dev
 ~~~
 
-Vite affiche dans le terminal l'adresse locale à ouvrir dans le navigateur (généralement http://localhost:5173).
-
-Le projet peut afficher son aperçu sans configuration Supabase. Les fonctionnalités nécessitant le backend ne fonctionneront pas tant que celui-ci n'aura pas été configuré et développé.
+Vite indique l'adresse locale à ouvrir, généralement http://localhost:5173.
 
 ## Commandes disponibles
 
 | Commande | Description |
 | --- | --- |
-| npm run dev | Lance le serveur de développement Vite. |
-| npm run build | Compile l'application pour la production dans dist/. |
-| npm run preview | Sert localement le contenu compilé de dist/. |
-
-Pour vérifier une compilation avant une proposition de modification :
-
-~~~bash
-npm run build
-npm run preview
-~~~
+| `npm run dev` | Lance le serveur de développement Vite. |
+| `npm run build` | Compile l'application dans `dist/`. |
+| `npm run preview` | Sert localement la version compilée. |
 
 ## Configuration Supabase
 
-Le projet Supabase de développement est hébergé dans la région Europe (Paris).
+Le projet Supabase de développement est hébergé en Europe (Paris).
 
-Les variables utilisées par l'application sont définies dans .env.example :
+### 1. Activer la connexion anonyme
 
-| Variable | Rôle |
+Dans le tableau de bord Supabase :
+
+**Authentication → Sign In / Providers → Anonymous Sign-Ins**
+
+Active les connexions anonymes. Le jeu crée une session anonyme pour chaque navigateur/téléphone ; aucun compte avec e-mail n'est demandé.
+
+### 2. Appliquer les migrations SQL
+
+Dans **SQL Editor**, exécute les fichiers dans cet ordre, uniquement s'ils ne sont pas déjà appliqués :
+
+1. `supabase/migrations/20261230163853_initial_game_schema.sql`
+2. `supabase/migrations/20261230220000_gameplay.sql`
+
+La première crée les tables, les types et le stockage privé des rôles. La seconde ajoute les fonctions RPC utilisées par l'application et les colonnes du déroulement des manches.
+
+Si les migrations sont déjà enregistrées dans **Database → Migrations**, ne les exécute pas une deuxième fois.
+
+### 3. Configurer les variables locales
+
+Les variables sont définies dans `.env.example` :
+
+| Variable | Valeur |
 | --- | --- |
-| VITE_SUPABASE_URL | URL du projet Supabase. |
-| VITE_SUPABASE_PUBLISHABLE_KEY | Clé publique (publishable) utilisée par le navigateur. |
+| `VITE_SUPABASE_URL` | URL du projet Supabase. |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Clé publique publishable du projet. |
 
-Renseigne ces valeurs dans ton fichier local .env.local. Les variables préfixées par VITE_ sont intégrées au code envoyé au navigateur : elles ne doivent donc contenir aucun secret.
+Pour ce projet, l'URL est :
 
-**Ne place jamais une clé service_role, un mot de passe ou une autre clé privée dans le code front-end, dans .env.example ou dans Git.**
+~~~text
+https://ghtchwlhmbrvhfcsigje.supabase.co
+~~~
 
-Le client Supabase est initialisé dans src/lib/supabase.js. Si les variables sont absentes, le client reste à null et l'interface peut tout de même afficher son aperçu.
+Récupère la clé publishable dans **Supabase → Project Settings → API Keys**. Place les deux valeurs dans `.env.local`.
+
+Les variables préfixées par `VITE_` sont intégrées au code envoyé au navigateur : elles ne doivent contenir aucun secret. **Ne mets jamais une clé `service_role` ou une clé secrète dans le front-end, dans Git ou dans les variables Vite.**
+
+### 4. Configurer les variables de déploiement GitHub
+
+Dans le dépôt GitHub :
+
+**Settings → Secrets and variables → Actions → Variables**
+
+Ajoute ces deux variables de dépôt :
+
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_PUBLISHABLE_KEY`
+
+Elles sont utilisées au moment de la compilation par GitHub Actions. La clé publishable est conçue pour être utilisée côté navigateur ; la sécurité repose notamment sur les fonctions RPC et les contrôles d'accès de la base.
 
 ## Déploiement sur GitHub Pages
 
-Le workflow .github/workflows/deploy-pages.yml :
+Le workflow `.github/workflows/deploy-pages.yml` :
 
-1. se déclenche lors d'un push sur main ou manuellement ;
+1. se déclenche lors d'un push sur `main` ou manuellement ;
 2. installe les dépendances avec Node.js 22 ;
-3. lance npm run build ;
-4. publie le dossier dist/ sur GitHub Pages.
+3. lance `npm run build` ;
+4. publie le dossier `dist/` sur GitHub Pages.
 
-### Configuration nécessaire
+Dans **Settings → Pages → Build and deployment**, règle **Source** sur **GitHub Actions**.
 
-Dans les paramètres du dépôt GitHub :
-
-**Settings → Pages → Build and deployment → Source → GitHub Actions**
-
-Adresse publique attendue :
+Adresse attendue :
 
 https://gameforgeexperience-prog.github.io/Le-directeur/
 
-Le déploiement automatique se déclenche après l'intégration d'un commit dans main. Pour vérifier son résultat, consulter l'onglet **Actions** du dépôt et attendre que le workflow soit terminé avec succès. Une modification enregistrée dans une branche ou une Pull Request n'est pas publiée sur le site tant qu'elle n'a pas été intégrée à main et déployée.
+Une modification dans une branche ou une Pull Request n'est pas publiée tant qu'elle n'a pas été fusionnée dans `main` et que le workflow n'a pas terminé avec succès.
+
+## Tester une partie
+
+Pour simuler plusieurs joueurs sur un même ordinateur, ouvre cinq onglets avec le même code de salon et un paramètre différent :
+
+- `?p=1`
+- `?p=2`
+- `?p=3`
+- `?p=4`
+- `?p=5`
+
+Chaque onglet utilise un espace de stockage de session distinct. Pour un vrai test, utilise ensuite plusieurs téléphones et navigateurs différents.
 
 ## Structure du dépôt
 
@@ -142,19 +178,26 @@ Le déploiement automatique se déclenche après l'intégration d'un commit dans
 ├── public/
 ├── src/
 │   ├── lib/
-│   │   └── supabase.js
+│   │   ├── sound.js
+│   │   ├── supabase.js
+│   │   └── useGame.js
 │   ├── App.jsx
 │   ├── main.jsx
 │   └── styles.css
 ├── supabase/
 │   └── migrations/
-│       └── 20261230163853_initial_game_schema.sql
+│       ├── 20261230163853_initial_game_schema.sql
+│       └── 20261230220000_gameplay.sql
 ├── .env.example
 ├── index.html
 ├── package.json
 └── vite.config.js
 ~~~
 
-## Sécurité
+## Sécurité et limites connues
 
-Les tables restent fermées (RLS sans politique) : le navigateur passe uniquement par des fonctions qui ne renvoient jamais l'auteur d'une carte ni le rôle d'un autre joueur.
+- Les huit tables du schéma `public` ont RLS activé et aucune politique directe : le navigateur doit passer par les fonctions RPC prévues.
+- Les rôles secrets sont stockés dans `private.round_roles`, dans un schéma dont l'accès est retiré à `anon` et `authenticated`. La table n'a toutefois pas encore RLS activé : c'est un durcissement de sécurité restant à faire.
+- Les fonctions RPC exposées utilisent `SECURITY DEFINER` pour effectuer les opérations contrôlées côté base. Elles vérifient l'identité et l'appartenance au salon pour les actions de jeu.
+- Les clés secrètes Supabase ne doivent jamais être exposées dans l'application.
+- Le jeu doit encore être testé sur plusieurs vrais appareils : authentification anonyme, synchronisation, délais, rôles secrets et reprise après fermeture d'un onglet.
