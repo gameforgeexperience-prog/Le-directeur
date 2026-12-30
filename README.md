@@ -2,32 +2,33 @@
 
 **Le Directeur** est un jeu de soirée conçu pour 5 à 8 joueurs. Un joueur reçoit secrètement le rôle de Directeur et orchestre les défis ; les autres jouent sans connaître son identité et tentent de le démasquer.
 
-> **État du projet : prototype en construction.** L'application dispose actuellement d'un écran d'accueil. Les salons multijoueurs, les rôles, les défis en direct, les votes et les scores ne sont pas encore implémentés. La base Supabase contient un premier schéma, mais les accès de jeu restent volontairement fermés.
+> **État du projet : première version jouable.** Salon par code, rôles secrets, pioche, cartes programmées, joker, devinette de l'auteur, vote et classement. Testée en local avec une base simulée, pas encore sur un vrai projet Supabase ni sur de vrais téléphones.
+
+## Mettre en ligne
+
+1. Supabase → **Authentication → Sign In / Providers** : activer **Anonymous sign-ins**.
+2. Supabase → **SQL Editor** : exécuter `supabase/migrations/20261230163853_initial_game_schema.sql` (sauf s'il est déjà appliqué), puis `20261230220000_gameplay.sql`.
+3. GitHub → **Settings → Secrets and variables → Actions → Variables** : créer `VITE_SUPABASE_URL` et `VITE_SUPABASE_PUBLISHABLE_KEY`.
+4. GitHub → **Settings → Pages → Source : GitHub Actions**, puis fusionner dans `main`.
+
+Pour tester seul sur un ordinateur : ouvrir cinq onglets avec `?p=1` à `?p=5` à la fin de l'adresse.
+
+## Règles de cette version
+
+- 5 à 8 joueurs ; 3 ou 5 cartes par manche.
+- La carte suivante attend que la précédente soit validée (pause automatique).
+- Un seul vote juste démasque le Directeur.
+- Pas de notification système : la page doit rester ouverte pour sonner (l'écran reste allumé pendant la manche quand le navigateur le permet).
 
 ## Sommaire
 
-- [Fonctionnement prévu](#fonctionnement-prévu)
 - [Technologies](#technologies)
 - [Lancer le projet en local](#lancer-le-projet-en-local)
 - [Commandes disponibles](#commandes-disponibles)
 - [Configuration Supabase](#configuration-supabase)
 - [Déploiement sur GitHub Pages](#déploiement-sur-github-pages)
 - [Structure du dépôt](#structure-du-dépôt)
-- [Sécurité et état technique](#sécurité-et-état-technique)
-- [Prochaines étapes](#prochaines-étapes)
-
-## Fonctionnement prévu
-
-- De 5 à 8 participants rejoignent une partie avec un pseudo.
-- Au lancement d'une manche, un Directeur est désigné secrètement.
-- Les joueurs peuvent proposer des éléments ; le Directeur choisit ceux qu'il programme.
-- Le Directeur déclenche les défis, et le joueur visé indique lorsqu'il les a réalisés.
-- Après les éléments, les joueurs tentent de deviner qui en était l'auteur, puis votent pour identifier le Directeur.
-- Les points sont cumulés au fil des manches. Le rôle de Directeur tourne entre les participants.
-
-Le jeu est prévu pour être utilisé sur le téléphone de chaque participant, avec un écran de référence posé sur la table pour afficher le défi en cours.
-
-Ces règles décrivent la cible fonctionnelle ; elles ne signifient pas que ces fonctionnalités sont déjà disponibles dans le prototype.
+- [Sécurité](#sécurité)
 
 ## Technologies
 
@@ -154,23 +155,6 @@ Le déploiement automatique se déclenche après l'intégration d'un commit dans
 └── vite.config.js
 ~~~
 
-## Sécurité et état technique
+## Sécurité
 
-La migration initiale crée les tables nécessaires aux salons, joueurs, manches, éléments, propositions, suppositions d'auteur, votes et événements de score.
-
-- La sécurité au niveau des lignes (**RLS**) est activée sur les tables publiques.
-- Aucune politique d'accès client n'est encore définie : les opérations de jeu ne sont donc pas ouvertes au navigateur.
-- Les affectations secrètes du rôle de Directeur sont stockées dans le schéma privé private.round_roles, dont l'accès est révoqué pour les rôles clients.
-- Les fonctions RPC sécurisées, les règles d'accès détaillées et les tests de sécurité restent à développer avant d'ouvrir le jeu multijoueur.
-- Le flux d'authentification et la synchronisation temps réel côté application ne sont pas encore implémentés.
-
-Ne désactive pas RLS pour contourner ces protections. Il faudra définir et tester les autorisations et les fonctions serveur avant de rendre les données accessibles aux joueurs.
-
-## Prochaines étapes
-
-1. Finaliser les réglages de déploiement GitHub Pages et vérifier une publication réussie.
-2. Construire la création et le rejoindre de salon, avec gestion des joueurs et de leur état « prêt ».
-3. Développer l'attribution secrète des rôles et les fonctions serveur associées.
-4. Implémenter les propositions, la programmation et le déroulement des défis.
-5. Ajouter les suppositions d'auteur, le vote final et le calcul des scores.
-6. Tester les règles, les accès et l'expérience sur plusieurs téléphones en parallèle.
+Les tables restent fermées (RLS sans politique) : le navigateur passe uniquement par des fonctions qui ne renvoient jamais l'auteur d'une carte ni le rôle d'un autre joueur.
