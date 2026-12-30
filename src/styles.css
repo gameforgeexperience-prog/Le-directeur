@@ -52,4 +52,10 @@ body { margin: 0; min-width: 320px; }
   .banner { padding: 10px; text-align: center; font-weight: 800; color: #140f2a; background: #ffd23f; border-radius: 14px; }
   .error { padding: 10px 14px; background: #5c1a35; border-radius: 14px; }
   .blackout { position: fixed; inset: 0; background: #000; }
+  .btn.small { min-height: 44px; font-size: 14px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chips button { min-height: 44px; padding: 6px 14px; background: #2f2560; border-radius: 12px; }
+  .chips button.on { background: #8b5cf6; }
+  .secret { -webkit-text-security: disc; }
+  button { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 }

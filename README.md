@@ -102,6 +102,8 @@ Dans **SQL Editor**, exécute les fichiers dans cet ordre, uniquement s'ils ne s
 
 1. `supabase/migrations/20261230163853_initial_game_schema.sql`
 2. `supabase/migrations/20261230220000_gameplay.sql`
+3. `supabase/migrations/20261230233000_test_mode_no_player_limits.sql`
+4. `supabase/migrations/20261231000000_director_live.sql`
 
 La première crée les tables, les types et le stockage privé des rôles. La seconde ajoute les fonctions RPC utilisées par l'application et les colonnes du déroulement des manches.
 
