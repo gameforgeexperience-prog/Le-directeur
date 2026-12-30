@@ -5,6 +5,9 @@ import { ring, unlockSound } from './lib/sound.js'
 
 const KIND = { question: 'QUESTION', everyone: 'DÉFI', solo: 'DÉFI' }
 
+const targetLabel = (targets, players) =>
+  targets.length === 0 ? 'Tout le monde' : targets.map((id) => players.find((p) => p.id === id)?.name).join(', ')
+
 export default function App() {
   const game = useGame()
   const { code, state, error, leave } = game
@@ -80,17 +83,19 @@ function useWakeLock(on) {
 
 function Game({ state, act, leave, testMode }) {
   const { room, round, card, guess, players, me } = state
-  const [view, setView] = useState('home') // home | pool | scores | role | director | diagnostic
+  const [view, setView] = useState('home') // home | pool | scores | role | diagnostic
+  // Kept here so an incoming card does not erase what is being written.
+  const [draft, setDraft] = useState({ text: '', kind: 'solo', targets: [] })
   const [hidden, setHidden] = useState(false)
   const status = round?.status
   const between = !round || status === 'revealed'
-  const nameOf = (id) => players.find((p) => p.id === id)?.name
 
   useWakeLock(status === 'setup' || status === 'active')
 
   const lastCard = useRef(null)
   useEffect(() => {
-    if (card && card.id !== lastCard.current) { ring(); setView('home'); setHidden(false) }
+    // Ring without leaving the pioche: someone may be writing or sending.
+    if (card && card.id !== lastCard.current) { ring(); setView((v) => (v === 'pool' ? v : 'home')); setHidden(false) }
     lastCard.current = card?.id ?? lastCard.current
   }, [card])
   useEffect(() => { setView('home') }, [status, round?.number])
@@ -99,14 +104,13 @@ function Game({ state, act, leave, testMode }) {
 
   let body
   if (view === 'diagnostic' && testMode) body = <Diagnostic state={state} />
-  else if (view === 'pool') body = <Pool state={state} act={act} />
+  else if (view === 'pool') body = <Pool state={state} act={act} draft={draft} setDraft={setDraft} />
   else if (view === 'scores') body = <Scores players={players} me={me} />
   else if (view === 'role') body = <Role state={state} go={setView} />
-  else if (view === 'director' && state.pool) body = <Director state={state} act={act} />
   else if (between) body = <Lobby state={state} act={act} leave={leave} />
   else if (status === 'voting') body = <Vote state={state} act={act} />
   else if (guess) body = <Guess state={state} act={act} />
-  else if (card) body = <Card state={state} act={act} nameOf={nameOf} />
+  else if (card) body = <Card state={state} act={act} />
   else body = <Waiting state={state} />
 
   return (
@@ -115,7 +119,7 @@ function Game({ state, act, leave, testMode }) {
         <span>{me.name}</span>
         <span className="muted">{round ? `Manche ${round.number} / ${players.length}` : `Code ${room.code}`}</span>
       </header>
-      {view === 'home' && card && guess === null && <p className="banner">🔔 Nouvelle carte</p>}
+      {card && !between && <button className="banner" onClick={() => setView('home')}>🔔 Nouvelle carte</button>}
       {body}
       <div className="grow" />
       {view !== 'home' && <button className="btn" onClick={() => setView('home')}>Retour</button>}
@@ -186,8 +190,8 @@ function Waiting({ state }) {
   return (
     <>
       <div className="card">
-        <h2 className="title">{state.round.status === 'setup' ? 'La manche se prépare' : 'Profitez de la soirée'}</h2>
-        <p className="muted">{state.round.status === 'setup' ? 'Regarde ton rôle, et remplis la pioche.' : 'Ça sonnera à la prochaine carte.'}</p>
+        <h2 className="title">{'Profitez de la soirée'}</h2>
+        <p className="muted">{'Regarde ton rôle et remplis la pioche.'}</p>
       </div>
       {state.history.length > 0 && (
         <ul>{state.history.map((h, i) => <li key={i}><span>{h.content}</span><span className="muted">{h.skipped ? 'passée' : '✓'}</span></li>)}</ul>
@@ -199,96 +203,118 @@ function Waiting({ state }) {
 // Same layout and same number of buttons for both roles.
 function Role({ state, go }) {
   const director = state.role === 'director'
-  const canChoose = director && state.pool
   return (
     <div className="card tall">
       <p className="muted">Tu es</p>
       <h2 className="big">{director ? 'DIRECTEUR' : 'INNOCENT'}</h2>
-      <p>{director ? 'Choisis, puis fais comme si de rien.' : 'Observe et trouve le Directeur.'}</p>
-      <button className="btn primary" onClick={() => go(canChoose ? 'director' : 'pool')}>Continuer</button>
+      <p>{director ? 'Envoie les cartes sans te faire voir.' : 'Observe et trouve le Directeur.'}</p>
+      <button className="btn primary" onClick={() => go('pool')}>Ouvrir la pioche</button>
     </div>
   )
 }
 
-function Pool({ state, act }) {
-  const [text, setText] = useState('')
-  const [kind, setKind] = useState('solo')
-  const add = async () => { if (await act('add_card', { p_kind: kind, p_content: text })) setText('') }
+// Hidden while held is false: neighbours only see dots.
+function usePeek() {
+  const [open, setOpen] = useState(false)
+  const stop = () => setOpen(false)
+  return [open, {
+    onPointerDown: () => setOpen(true), onPointerUp: stop, onPointerLeave: stop, onPointerCancel: stop,
+    onKeyDown: (e) => { if (e.key === ' ' || e.key === 'Enter') setOpen(true) }, onKeyUp: stop, onBlur: stop,
+    onContextMenu: (e) => e.preventDefault(),
+  }]
+}
+
+function Pool({ state, act, draft, setDraft }) {
+  const [tab, setTab] = useState('write')
+  const [open, peek] = usePeek()
+  const { text, kind, targets } = draft
+  const set = (patch) => setDraft((d) => ({ ...d, ...patch }))
+  const toggle = (id) => set({ targets: targets.includes(id) ? targets.filter((t) => t !== id) : [...targets, id] })
+  const add = async () => {
+    if (await act('add_card', { p_kind: kind, p_content: text, p_targets: targets })) set({ text: '', targets: [] })
+  }
   return (
     <>
-      <h2 className="title">La pioche</h2>
-      <p className="muted">Personne ne voit qui a écrit quoi.</p>
       <div className="row">
-        <button className={`btn ${kind === 'solo' ? 'selected' : ''}`} onClick={() => setKind('solo')}>Défi</button>
-        <button className={`btn ${kind === 'question' ? 'selected' : ''}`} onClick={() => setKind('question')}>Question</button>
+        <button className={`btn ${tab === 'write' ? 'selected' : ''}`} onClick={() => setTab('write')}>Écrire</button>
+        <button className={`btn ${tab === 'cards' ? 'selected' : ''}`} onClick={() => setTab('cards')}>Cartes</button>
       </div>
-      <label htmlFor="text">Ta carte</label>
-      <textarea id="text" rows={4} maxLength={300} value={text} onChange={(e) => setText(e.target.value)} />
-      <button className="btn primary" disabled={!text.trim()} onClick={add}>Ajouter à la pioche</button>
-      {state.my_cards.length > 0 && (
+      {tab === 'cards' ? (
+        state.pool ? <Send state={state} act={act} /> : <MyCards cards={state.my_cards} />
+      ) : (
         <>
-          <p className="muted">Tes cartes en attente</p>
-          <ul>{state.my_cards.map((c, i) => <li key={i}>{c}</li>)}</ul>
+          <div className="row">
+            <button className={`btn small ${kind === 'solo' ? 'selected' : ''}`} onClick={() => set({ kind: 'solo' })}>Défi</button>
+            <button className={`btn small ${kind === 'question' ? 'selected' : ''}`} onClick={() => set({ kind: 'question' })}>Question</button>
+          </div>
+          <p className="muted">Pour qui ?</p>
+          <div className="chips">
+            <button className={targets.length === 0 ? 'on' : ''} aria-pressed={targets.length === 0} onClick={() => set({ targets: [] })}>Tous</button>
+            {state.players.map((p) => (
+              <button key={p.id} className={targets.includes(p.id) ? 'on' : ''} aria-pressed={targets.includes(p.id)} onClick={() => toggle(p.id)}>{p.name}</button>
+            ))}
+          </div>
+          <label htmlFor="text">Ta carte (masquée)</label>
+          <textarea id="text" className={open ? '' : 'secret'} rows={3} maxLength={300} value={text}
+            autoComplete="off" autoCorrect="off" spellCheck={false} onChange={(e) => set({ text: e.target.value })} />
+          <button className="btn small" {...peek}>Maintiens pour relire</button>
+          <button className="btn primary" disabled={!text.trim()} onClick={add}>Glisser dans la pioche</button>
         </>
       )}
     </>
   )
 }
 
-function Director({ state, act }) {
-  const limit = state.round.limit
-  const [picks, setPicks] = useState([])
-  const toggle = (id) => setPicks((list) =>
-    list.some((c) => c.id === id) ? list.filter((c) => c.id !== id)
-      : list.length < limit ? [...list, { id, target: '', delay: 180 }] : list)
-  const update = (id, patch) => setPicks((list) => list.map((c) => (c.id === id ? { ...c, ...patch } : c)))
+function MyCards({ cards }) {
+  const [open, peek] = usePeek()
+  if (cards.length === 0) return <p className="muted center">Aucune carte en attente.</p>
   return (
     <>
-      <h2 className="title">{picks.length} / {limit} cartes</h2>
-      <p className="muted">Elles partent dans l’ordre où tu les coches.</p>
-      {state.pool.map((card) => {
-        const index = picks.findIndex((c) => c.id === card.id)
-        const pick = picks[index]
-        return (
-          <div key={card.id} className={`panel ${pick ? 'on' : ''}`}>
-            <button className="pick" aria-pressed={Boolean(pick)} onClick={() => toggle(card.id)}>
-              <span className="tag">{pick ? `${index + 1} · ` : ''}{KIND[card.kind]}</span>
-              {card.content}
-            </button>
-            {pick && (
-              <div className="row">
-                <select aria-label="Pour qui" value={pick.target} onChange={(e) => update(card.id, { target: e.target.value })}>
-                  <option value="">Tous</option>
-                  {state.players.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </select>
-                <select aria-label="Délai" value={pick.delay} onChange={(e) => update(card.id, { delay: Number(e.target.value) })}>
-                  {[0.5, 1, 2, 3, 5, 8, 10, 15].map((m) => <option key={m} value={m * 60}>{m < 1 ? '30 s' : `${m} min`}</option>)}
-                </select>
-              </div>
-            )}
-          </div>
-        )
-      })}
-      <button className="btn primary sticky" disabled={picks.length !== limit} onClick={() => act('launch_round', { p_cards: picks })}>
-        Lancer la manche
-      </button>
+      <ul>{cards.map((c, i) => <li key={i} className={open ? '' : 'secret'}>{open ? c : '••••••••••••'}</li>)}</ul>
+      <button className="btn small" {...peek}>Maintiens pour relire</button>
     </>
   )
 }
 
-function Card({ state, act, nameOf }) {
-  const { card, me } = state
-  const mine = card.target === me.id
-  const canFinish = !card.target || mine
+// Director only.
+function Send({ state, act }) {
+  const [delay, setDelay] = useState('random')
+  const { sent, pool, players, round } = state
+  const full = sent.count >= round.limit
+  return (
+    <>
+      <p className="muted">{sent.count} / {round.limit} cartes envoyées</p>
+      <label htmlFor="delay">Départ</label>
+      <select id="delay" value={delay} onChange={(e) => setDelay(e.target.value)}>
+        <option value="0">Tout de suite</option>
+        <option value="random">Surprise (30 s à 2 min)</option>
+        {[3, 5, 10, 15].map((m) => <option key={m} value={m * 60}>Dans {m} min</option>)}
+      </select>
+      {sent.waiting.length > 0 && <ul>{sent.waiting.map((c, i) => <li key={i}><span>{c}</span><span className="muted">en route</span></li>)}</ul>}
+      {!full && pool.map((card) => (
+        <div key={card.id} className="panel">
+          <p><span className="tag">{KIND[card.kind]}</span> <span className="muted">{targetLabel(card.targets, players)}</span></p>
+          <p>{card.content}</p>
+          <button className="btn small" onClick={() => act('send_card', { p_card: card.id, p_delay: delay === 'random' ? null : Number(delay) })}>Envoyer</button>
+        </div>
+      ))}
+    </>
+  )
+}
+
+function Card({ state, act }) {
+  const { card, me, players } = state
+  const mine = card.targets.includes(me.id)
+  const canFinish = card.targets.length === 0 || mine
   return (
     <>
       <div className={`card tall ${mine ? 'mine' : ''}`}>
         <p className="tag">{KIND[card.kind]}</p>
-        <p className="muted">{!card.target ? 'Tout le monde' : mine ? 'C’est pour toi' : `Pour ${nameOf(card.target)}`}</p>
+        <p className="muted">{mine ? 'C’est pour toi' : ''} {targetLabel(card.targets, players)}</p>
         <h2 className="title">{card.content}</h2>
       </div>
       {canFinish && <button className="btn primary" onClick={() => act('finish_card', { p_card: card.id, p_skip: false })}>C’est fait ✓</button>}
-      {mine && !me.joker_used && <button className="btn" onClick={() => act('finish_card', { p_card: card.id, p_skip: true })}>Je passe (joker)</button>}
+      {mine && card.targets.length === 1 && !me.joker_used && <button className="btn" onClick={() => act('finish_card', { p_card: card.id, p_skip: true })}>Je passe (joker)</button>}
     </>
   )
 }
