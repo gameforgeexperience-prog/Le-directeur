@@ -24,7 +24,7 @@ export default function App() {
       </Shell>
     )
   }
-  return <Shell error={error}><Game {...game} /></Shell>
+  return <Shell error={error}><Game {...game} testMode={new URLSearchParams(window.location.search).get('test') === '1'} /></Shell>
 }
 
 function Shell({ children, error }) {
@@ -78,9 +78,9 @@ function useWakeLock(on) {
   }, [on])
 }
 
-function Game({ state, act, leave }) {
+function Game({ state, act, leave, testMode }) {
   const { room, round, card, guess, players, me } = state
-  const [view, setView] = useState('home') // home | pool | scores | role | director
+  const [view, setView] = useState('home') // home | pool | scores | role | director | diagnostic
   const [hidden, setHidden] = useState(false)
   const status = round?.status
   const between = !round || status === 'revealed'
@@ -98,7 +98,8 @@ function Game({ state, act, leave }) {
   if (hidden) return <button className="blackout" onClick={() => setHidden(false)} aria-label="Réafficher" />
 
   let body
-  if (view === 'pool') body = <Pool state={state} act={act} />
+  if (view === 'diagnostic' && testMode) body = <Diagnostic state={state} />
+  else if (view === 'pool') body = <Pool state={state} act={act} />
   else if (view === 'scores') body = <Scores players={players} me={me} />
   else if (view === 'role') body = <Role state={state} go={setView} />
   else if (view === 'director' && state.pool) body = <Director state={state} act={act} />
@@ -118,6 +119,7 @@ function Game({ state, act, leave }) {
       {body}
       <div className="grow" />
       {view !== 'home' && <button className="btn" onClick={() => setView('home')}>Retour</button>}
+      {testMode && <button className="btn" onClick={() => setView('diagnostic')}>Diagnostic (test)</button>}
       <nav>
         <button className="btn" onClick={() => setView('pool')}>Pioche</button>
         <button className="btn" onClick={() => setView('scores')}>Scores</button>
@@ -174,7 +176,6 @@ function Lobby({ state, act, leave }) {
           <button className="btn primary" onClick={() => act('set_ready', { p_ready: !me.ready })}>
             {me.ready ? 'Prêt ✓ (annuler)' : 'Je suis prêt'}
           </button>
-          {players.length < 5 && <p className="muted center">{players.length} / 5 joueurs minimum</p>}
         </>
       )}
     </>
@@ -335,5 +336,16 @@ function Scores({ players, me }) {
         ))}
       </ul>
     </>
+  )
+}
+
+
+function Diagnostic({ state }) {
+  return (
+    <section className="panel">
+      <h2 className="title">Diagnostic de la partie</h2>
+      <p className="muted">Données détaillées réservées au créateur du salon.</p>
+      <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: '0.75rem', maxHeight: '65vh', overflow: 'auto' }}>{JSON.stringify(state.debug ?? { message: 'Données de diagnostic indisponibles.' }, null, 2)}</pre>
+    </section>
   )
 }

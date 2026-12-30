@@ -1,6 +1,6 @@
 # Le Directeur
 
-**Le Directeur** est un jeu de soirée pour 5 à 8 joueurs. Un joueur reçoit secrètement le rôle de Directeur et orchestre les défis ; les autres tentent de le démasquer.
+**Le Directeur** est un jeu de soirée pour un nombre libre de joueurs. Un joueur reçoit secrètement le rôle de Directeur et orchestre les défis ; les autres tentent de le démasquer.
 
 > **État du projet : MVP multijoueur en cours de validation.** Le dépôt contient maintenant le parcours de jeu et les fonctions Supabase (salon, rôles, pioche, manches, joker, devinette de l'auteur, vote et scores). Le fonctionnement réel à plusieurs téléphones reste à valider sur le projet Supabase et sur GitHub Pages.
 
@@ -13,7 +13,7 @@
 
 ## Règles de cette version
 
-- 5 à 8 joueurs ; 3 ou 5 cartes par manche.
+- Aucun minimum ni maximum de joueurs ; 3 ou 5 cartes par manche.
 - Le rôle de Directeur est attribué secrètement et chaque joueur doit l'avoir occupé avant la fin de la partie.
 - La carte suivante attend la fin de la carte en cours et de sa fenêtre de devinette.
 - Un seul vote correct suffit à démasquer le Directeur.
@@ -167,6 +167,10 @@ Pour simuler plusieurs joueurs sur un même ordinateur, ouvre cinq onglets avec 
 - `?p=5`
 
 Chaque onglet utilise un espace de stockage de session distinct. Pour un vrai test, utilise ensuite plusieurs téléphones et navigateurs différents.
+
+## Mode test temporaire
+
+Pour afficher les données de diagnostic (joueurs, rôles, cartes, auteurs, votes et scores), ouvre le jeu avec `?test=1` dans l'adresse, par exemple `https://gameforgeexperience-prog.github.io/Le-directeur/?test=1`. Ce panneau est réservé au créateur du salon. Il révèle volontairement les informations secrètes de la partie et sera retiré après validation.
 
 ## Structure du dépôt
 
