@@ -21,7 +21,7 @@ declare
   state jsonb;
   debug_state jsonb;
   rejected boolean := false;
-  recovered_room_code text;
+  recovered_code text;
 begin
   insert into auth.users (id, aud, role, is_anonymous, created_at, updated_at)
   values
@@ -44,7 +44,7 @@ begin
   if state->'round'->>'status' <> 'active' then
     raise exception 'FAIL: round did not start';
   end if;
-  debug_state := public.get_debug_state(code);
+  debug_state := public.get_debug_state(room_code);
   select (p->>'id')::uuid into director
   from jsonb_array_elements(debug_state->'players') p
   where p->>'pseudo' = debug_state->'rounds'->0->>'director';
