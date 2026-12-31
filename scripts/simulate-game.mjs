@@ -2,9 +2,13 @@
 import { createClient } from '@supabase/supabase-js'
 
 const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL
-const key = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY
-const playersCount = Number(process.env.SIM_PLAYERS || 4)
-const roundsCount = Number(process.env.SIM_ROUNDS || 2)
+const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY
+const option = (name, fallback) => {
+  const index = process.argv.indexOf(`--${name}`)
+  return index >= 0 ? process.argv[index + 1] : fallback
+}
+const playersCount = Number(option('players', process.env.SIM_PLAYERS || 4))
+const roundsCount = Number(option('rounds', process.env.SIM_ROUNDS || 2))
 
 if (!url || !key) {
   console.error('Configuration manquante : renseigne VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY dans .env.local.')
