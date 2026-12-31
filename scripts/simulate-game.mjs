@@ -120,7 +120,8 @@ try {
       sent++
     }
 
-    await forceBots()
+    // Do not call forceBots here: in test mode it also casts the bots' votes.
+    // We need to observe the voting state before the bots can complete the round.
     await fastForward()
     current = await state()
     if (current.round.status !== 'voting') {
