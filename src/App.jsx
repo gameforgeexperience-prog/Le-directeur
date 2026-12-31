@@ -123,7 +123,7 @@ function Game({ state, act, leave, testMode }) {
   else if (between) body = <Lobby state={state} act={act} leave={leave} />
   else if (status === 'voting') body = <Vote state={state} act={act} />
   else if (guess) body = <Guess state={state} act={act} />
-  else if (card) body = <Card state={state} act={act} />
+  else if (card) body = <Card key={card.id} state={state} act={act} />
   else body = <Waiting state={state} />
 
   return (
@@ -338,16 +338,31 @@ function Card({ state, act }) {
   const { card, me, players } = state
   const mine = card.targets.includes(me.id)
   const canFinish = card.targets.length === 0 || mine
+  const question = card.kind === 'question'
   return (
-    <>
-      <div className={`card tall ${mine ? 'mine' : ''}`}>
-        <p className="tag">{KIND[card.kind]}</p>
-        <p className="muted">{mine ? 'C’est pour toi' : ''} {targetLabel(card.targets, players)}</p>
-        <h2 className="title">{card.content}</h2>
+    <section className="challenge-stage" aria-live="polite">
+      <div className={`challenge-card ${mine ? 'mine' : ''} card-enter`}>
+        <div className="challenge-card-top">
+          <span className="tag">{KIND[card.kind]}</span>
+          <span className="challenge-count">{mine ? 'À TOI DE JOUER' : 'CARTE EN COURS'}</span>
+        </div>
+        <div className="challenge-card-content">
+          <div className="challenge-emoji" aria-hidden="true">{question ? '💬' : '🥂'}</div>
+          <p className="challenge-target">{mine ? 'C’est pour toi' : targetLabel(card.targets, players)}</p>
+          <h2 className="challenge-text">{card.content}</h2>
+        </div>
+        <div className="challenge-card-bottom">
+          <span>LE DIRECTEUR</span>
+          <span>✦</span>
+        </div>
       </div>
-      {canFinish && <button className="btn primary" onClick={() => act('finish_card', { p_card: card.id, p_skip: false })}>C’est fait ✓</button>}
-      {mine && card.targets.length === 1 && !me.joker_used && <button className="btn" onClick={() => act('finish_card', { p_card: card.id, p_skip: true })}>Je passe (joker)</button>}
-    </>
+      <div className="challenge-actions">
+        {canFinish
+          ? <button className="btn primary challenge-done" onClick={() => act('finish_card', { p_card: card.id, p_skip: false })}>C’est fait ✓</button>
+          : <p className="muted center waiting-for-player">En attente du joueur concerné…</p>}
+        {mine && card.targets.length === 1 && !me.joker_used && <button className="btn challenge-skip" onClick={() => act('finish_card', { p_card: card.id, p_skip: true })}>Je passe · joker</button>}
+      </div>
+    </section>
   )
 }
 
