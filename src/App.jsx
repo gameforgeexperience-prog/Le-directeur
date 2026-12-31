@@ -89,8 +89,9 @@ function Game({ state, act, leave, testMode }) {
   const holdTriggered = useRef(false)
   const startDirectorHold = () => {
     holdTriggered.current = false
+    if (holdTimer.current) clearTimeout(holdTimer.current)
     holdTimer.current = setTimeout(() => {
-      if (state.role === 'director') {
+      if (state.role === 'director' && state.pool) {
         holdTriggered.current = true
         setDirectorPanel(true)
         setView('pool')
@@ -98,25 +99,27 @@ function Game({ state, act, leave, testMode }) {
     }, 650)
   }
   const endDirectorHold = () => { if (holdTimer.current) clearTimeout(holdTimer.current); holdTimer.current = null }
+  useEffect(() => () => clearTimeout(holdTimer.current), [])
   // Kept here so an incoming card does not erase what is being written.
   const [draft, setDraft] = useState({ text: '', kind: 'solo', targets: [] })
   const status = round?.status
   const between = !round || status === 'revealed'
+  const myScore = players.find((p) => p.id === me.id)?.score ?? 0
 
   useWakeLock(status === 'setup' || status === 'active')
 
   const lastCard = useRef(null)
   useEffect(() => {
     // Ring without leaving the pioche: someone may be writing or sending.
-    if (card && card.id !== lastCard.current) { ring(); setView((v) => (v === 'pool' ? v : 'home')); setHidden(false) }
+    if (card && card.id !== lastCard.current) { ring(); setView((v) => (v === 'pool' ? v : 'home')) }
     lastCard.current = card?.id ?? lastCard.current
   }, [card])
-  useEffect(() => { setView('home') }, [status, round?.number])
+  useEffect(() => { setView('home'); setDirectorPanel(false) }, [status, round?.number])
 
   let body
   if (view === 'pool') body = <Pool state={state} act={act} draft={draft} setDraft={setDraft} directorPanel={directorPanel} />
   else if (view === 'scores') body = <Scores players={players} me={me} code={room.code} />
-  else if (view === 'role') body = <Role state={state} go={setView} />
+  else if (view === 'role') body = <Role state={state} />
   else if (between) body = <Lobby state={state} act={act} leave={leave} />
   else if (status === 'voting') body = <Vote state={state} act={act} />
   else if (guess) body = <Guess state={state} act={act} />
@@ -128,7 +131,7 @@ function Game({ state, act, leave, testMode }) {
       {state.test && <p className="test-flag">PARTIE DE TEST</p>}
       <header>
         {!between && state.role ? <button className="header-player" onClick={() => setView('role')}>◉ {me.name}</button> : <span className="header-player">◉ {me.name}</span>}
-        <span className="header-meta">{round ? `Manche ${round.number} · ${me.score} pts` : `Code ${room.code}`}</span>
+        <span className="header-meta">{round ? `Manche ${round.number} · ${myScore} pts` : `Code ${room.code}`}</span>
       </header>
       {card && !between && <button className="banner" onClick={() => setView('home')}>🔔 Nouvelle carte</button>}
       {body}
@@ -137,7 +140,7 @@ function Game({ state, act, leave, testMode }) {
       {view !== 'home' && <button className="btn back-btn" onClick={() => { setView('home'); setDirectorPanel(false) }}>Retour au jeu</button>}
       <nav>
         <button className={`btn nav-btn ${view === 'home' ? 'active' : ''}`} onClick={() => { setDirectorPanel(false); setView('home') }}>🎲 Jeu</button>
-        <button className={`btn nav-btn ${view === 'pool' ? 'active' : ''}`} onPointerDown={startDirectorHold} onPointerUp={endDirectorHold} onPointerLeave={endDirectorHold} onPointerCancel={endDirectorHold} onContextMenu={(e) => e.preventDefault()} onClick={() => { if (!holdTriggered.current) { setDirectorPanel(false); setView('pool') } }}>✍️ Pioche</button>
+        <button className={`btn nav-btn ${view === 'pool' ? 'active' : ''}`} onPointerDown={startDirectorHold} onPointerUp={endDirectorHold} onPointerLeave={endDirectorHold} onPointerCancel={endDirectorHold} onContextMenu={(e) => e.preventDefault()} onClick={() => { if (holdTriggered.current) { holdTriggered.current = false; return } setDirectorPanel(false); setView('pool') }}>✍️ Pioche</button>
       </nav>
       {testMode && <TestPanel state={state} act={act} />}
     </>
@@ -235,7 +238,7 @@ function usePeek() {
 
 function Pool({ state, act, draft, setDraft, directorPanel = false }) {
   const [tab, setTab] = useState(directorPanel ? 'cards' : 'write')
-  useEffect(() => { if (directorPanel) setTab('cards') }, [directorPanel])
+  useEffect(() => { setTab(directorPanel ? 'cards' : 'write') }, [directorPanel])
   const { text, kind, targets } = draft
   const set = (patch) => setDraft((d) => ({ ...d, ...patch }))
   const toggle = (id) => set({ targets: targets.includes(id) ? targets.filter((t) => t !== id) : [...targets, id] })
@@ -348,7 +351,7 @@ function Card({ state, act }) {
       </section>
     )
   }
-  const recentHistory = (state.history ?? []).slice(-2)
+  const recentHistory = (state.history ?? []).slice(0, 2).reverse()
   return (
     <section className={`challenge-stage ${recentHistory.length ? 'has-history' : ''}`} aria-live="polite">
       {recentHistory.length > 0 && (
