@@ -3,19 +3,37 @@ import { supabase, storageSuffix } from './supabase.js'
 
 const CODE_KEY = `directeur-room${storageSuffix}`
 const read = () => { try { return localStorage.getItem(CODE_KEY) } catch { return null } }
-const write = (v) => { try { v ? localStorage.setItem(CODE_KEY, v) : localStorage.removeItem(CODE_KEY) } catch { /* private mode */ } }
+const write = (value) => {
+  try {
+    if (value) localStorage.setItem(CODE_KEY, value)
+    else localStorage.removeItem(CODE_KEY)
+  } catch { /* Storage may be unavailable in private/restricted browsing. */ }
+}
+
+// Avoid two tabs/components starting anonymous sign-in at the same time.
+let signInPromise = null
 
 async function rpc(name, args) {
+  if (!supabase) throw new Error('Connexion Supabase indisponible. Vérifie la configuration de l’application.')
   const { data, error } = await supabase.rpc(name, args)
   if (error) throw new Error(error.message)
   return data
 }
 
 async function signIn() {
-  const { data } = await supabase.auth.getSession()
+  if (!supabase) throw new Error('Connexion Supabase indisponible. Vérifie la configuration de l’application.')
+  const { data, error: sessionError } = await supabase.auth.getSession()
+  if (sessionError) throw new Error(sessionError.message)
   if (data.session) return
-  const { error } = await supabase.auth.signInAnonymously()
-  if (error) throw new Error(error.message)
+
+  if (!signInPromise) {
+    signInPromise = supabase.auth.signInAnonymously()
+      .then(({ error }) => {
+        if (error) throw new Error(error.message)
+      })
+      .finally(() => { signInPromise = null })
+  }
+  await signInPromise
 }
 
 export function useGame() {
@@ -23,9 +41,11 @@ export function useGame() {
   const [state, setState] = useState(null)
   const [error, setError] = useState('')
   const channel = useRef(null)
+  const refreshSequence = useRef(0)
 
   const refresh = useCallback(async () => {
-    if (!code) return
+    if (!code || !supabase) return
+    const sequence = ++refreshSequence.current
     try {
       await signIn()
       const visibleState = await rpc('get_state', { p_code: code })
@@ -35,32 +55,55 @@ export function useGame() {
         try { debug = await rpc('get_debug_state', { p_code: code }) }
         catch (e) { debug = { error: e.message } }
       }
-      setState({ ...visibleState, ...(testMode ? { debug } : {}) })
+      // A slower, older request must never overwrite a newer room snapshot.
+      if (sequence === refreshSequence.current) {
+        setState({ ...visibleState, ...(testMode ? { debug } : {}) })
+        setError('')
+      }
     } catch (e) {
-      setError(e.message)
+      if (sequence === refreshSequence.current) setError(e.message)
     }
   }, [code])
 
-  // Broadcast makes changes instant; polling drives the timers and covers lost messages.
   useEffect(() => {
     if (!code || !supabase) return
-    refresh()
-    const ch = supabase.channel(`room-${code}`).on('broadcast', { event: 'refresh' }, refresh).subscribe()
+    let disposed = false
+    const ch = supabase
+      .channel(`room-${code}`)
+      .on('broadcast', { event: 'refresh' }, () => { if (!disposed) refresh() })
+      .subscribe()
     channel.current = ch
-    const poll = setInterval(refresh, 2500)
-    document.addEventListener('visibilitychange', refresh)
+    refresh()
+
+    // Broadcast is the fast path. Polling is a fallback for missed events and game timers.
+    const poll = setInterval(() => { if (!disposed) refresh() }, 2500)
+    const onVisibilityChange = () => {
+      if (!document.hidden && !disposed) refresh()
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+
     return () => {
+      disposed = true
+      refreshSequence.current += 1
       clearInterval(poll)
-      document.removeEventListener('visibilitychange', refresh)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      if (channel.current === ch) channel.current = null
       supabase.removeChannel(ch)
     }
   }, [code, refresh])
 
-  const act = async (name, args) => {
+  const act = async (name, args = {}) => {
     setError('')
+    if (!state?.room?.id) {
+      setError('La partie n’est pas encore chargée. Réessaie dans un instant.')
+      return false
+    }
     try {
       await rpc(name, { p_room: state.room.id, ...args })
-      channel.current?.send({ type: 'broadcast', event: 'refresh', payload: {} })
+      // The database action succeeded even if the optional broadcast cannot be sent.
+      try {
+        await channel.current?.send({ type: 'broadcast', event: 'refresh', payload: {} })
+      } catch { /* Polling and the local refresh remain as fallback. */ }
       await refresh()
       return true
     } catch (e) {
@@ -77,13 +120,20 @@ export function useGame() {
         ? await rpc('join_room', { p_code: joinCode, p_nickname: nickname })
         : await rpc('create_room', { p_nickname: nickname })
       write(next)
+      setState(null)
       setCode(next)
     } catch (e) {
       setError(e.message)
     }
   }
 
-  const leave = () => { write(null); setCode(null); setState(null); setError('') }
+  const leave = () => {
+    write(null)
+    refreshSequence.current += 1
+    setCode(null)
+    setState(null)
+    setError('')
+  }
 
   return { code, state, error, act, enter, leave }
 }
