@@ -120,15 +120,10 @@ try {
       sent++
     }
 
-    // Do not call forceBots here: in test mode it also casts the bots' votes.
-    // We need to observe the voting state before the bots can complete the round.
-    await fastForward()
+    // The last fastForward inside the card loop already ticks the game.
+    // Calling it again would also fast-forward the 60-second voting deadline,
+    // making the round become revealed before the simulator can inspect voting.
     current = await state()
-    if (current.round.status !== 'voting') {
-      // One more tick may be needed after the last card's completion timestamp.
-      await fastForward()
-      current = await state()
-    }
     if (current.round.status !== 'voting') {
       fail(`La manche ${roundIndex} n'atteint pas le vote (statut : ${current.round.status})`)
     }
