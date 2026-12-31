@@ -30,6 +30,23 @@ input:focus,textarea:focus,select:focus { border-color:#8b5cf6; outline:none; }
 .btn.quiet { min-height:44px; background:transparent; border:2px solid #372c6b; box-shadow:none; }
 .card { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; padding:30px 22px; text-align:center; background:#211a42; border:4px solid #8b5cf6; border-radius:28px; box-shadow:0 8px 0 #070512; }
 .card.tall { min-height:min(58dvh,650px); }
+.challenge-stage { display:flex; flex:1; flex-direction:column; gap:14px; min-height:0; }
+.challenge-card { position:relative; display:flex; flex:1; flex-direction:column; justify-content:space-between; min-height:clamp(390px,62dvh,720px); padding:22px 20px; overflow:hidden; text-align:center; background:#211a42; border:4px solid #8b5cf6; border-radius:30px; box-shadow:0 9px 0 #070512; }
+.challenge-card::before { content:""; position:absolute; inset:9px; border:1px solid rgba(184,145,255,.2); border-radius:20px; pointer-events:none; }
+.challenge-card.mine { border-color:#ffd23f; }
+.challenge-card-top,.challenge-card-bottom { position:relative; z-index:1; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.challenge-count,.challenge-card-bottom { color:#b3a9d9; font-size:11px; font-weight:900; letter-spacing:.12em; }
+.challenge-card-content { position:relative; z-index:1; display:flex; flex:1; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:24px 0; }
+.challenge-emoji { font-size:clamp(48px,12vw,72px); line-height:1; filter:drop-shadow(0 5px 0 rgba(0,0,0,.2)); }
+.challenge-target { margin:0; color:#bdb2df; font-size:14px; font-weight:900; letter-spacing:.06em; text-transform:uppercase; }
+.challenge-text { max-width:100%; margin:0; color:#f6f2ff; font-size:clamp(29px,7.2vw,43px); font-weight:900; line-height:1.13; letter-spacing:-.035em; overflow-wrap:anywhere; text-wrap:balance; }
+.challenge-actions { display:flex; flex-direction:column; gap:9px; }
+.challenge-done { min-height:66px; font-size:20px; border-radius:20px; }
+.challenge-skip { min-height:48px; }
+.waiting-for-player { margin:0; padding:14px; background:#211a42; border-radius:16px; }
+.card-enter { animation:card-arrive .42s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes card-arrive { from { opacity:0; transform:translateY(14px) rotate(-1deg) scale(.97); } to { opacity:1; transform:translateY(0) rotate(0) scale(1); } }
+@media (max-height:700px) { .challenge-card { min-height:clamp(330px,55dvh,520px); padding:16px; } .challenge-card-content { gap:10px; padding:14px 0; } .challenge-emoji { font-size:46px; } .challenge-text { font-size:clamp(26px,6vw,36px); } }
 .card.mine { border-color:#ffd23f; }
 .role-card { min-height:48dvh; }
 .panel { display:flex; flex-direction:column; gap:10px; padding:12px; background:#211a42; border:2px solid #372c6b; border-radius:18px; }
