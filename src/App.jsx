@@ -119,7 +119,7 @@ function Game({ state, act, leave, testMode }) {
   let body
   if (view === 'pool') body = <Pool state={state} act={act} draft={draft} setDraft={setDraft} directorPanel={directorPanel} />
   else if (view === 'scores') body = <Scores players={players} me={me} code={room.code} />
-  else if (view === 'role') body = <Role state={state} />
+  else if (view === 'role') body = <Role key={`${round?.number ?? 'lobby'}-${state.role ?? 'none'}`} state={state} />
   else if (between) body = <Lobby state={state} act={act} leave={leave} />
   else if (status === 'voting') body = <Vote state={state} act={act} />
   else if (guess) body = <Guess state={state} act={act} />
@@ -204,7 +204,7 @@ function Waiting({ state }) {
     <>
       <div className="card">
         <h2 className="title">{'Profitez de la soirée'}</h2>
-        <p className="muted">{'Regarde ton rôle et remplis la pioche.'}</p>
+        <p className="muted">{'Touche ton pseudo pour voir ton rôle, puis remplis la pioche.'}</p>
       </div>
       {state.history.length > 0 && (
         <ul>{state.history.map((h, i) => <li key={i}><span>{h.content}</span><span className="muted">{h.skipped ? 'passée' : '✓'}</span></li>)}</ul>
@@ -217,8 +217,9 @@ function Waiting({ state }) {
 function Role({ state }) {
   const director = state.role === 'director'
   return (
-    <div className="card role-card">
-      <p className="muted">TON RÔLE</p>
+    <div className={`card role-card card-enter ${director ? 'role-director' : 'role-innocent'}`} aria-live="polite">
+      <p className="muted">TON RÔLE · MANCHE {state.round?.number ?? '—'}</p>
+      <div className="role-icon" aria-hidden="true">{director ? '🎭' : '🔎'}</div>
       <h2 className="big">{director ? 'DIRECTEUR' : 'INNOCENT'}</h2>
       <p>{director ? 'Garde ton rôle secret. Tes commandes restent discrètes.' : 'Observe la partie et trouve qui dirige.'}</p>
     </div>

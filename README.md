@@ -14,7 +14,7 @@
 ## Règles de cette version
 
 - Aucun minimum ni maximum de joueurs ; 3 ou 5 cartes par manche.
-- Le rôle de Directeur est attribué secrètement et chaque joueur doit l'avoir occupé avant la fin de la partie.
+- Le rôle de Directeur est tiré secrètement à chaque manche ; les passages dans les cinq dernières manches réduisent sa probabilité sans exclure un joueur, donc les doublons sont possibles.
 - La carte suivante attend la fin de la carte en cours et de sa fenêtre de devinette.
 - Un seul vote correct suffit à démasquer le Directeur.
 - Le joker permet de passer une carte qui vise le joueur.
@@ -104,6 +104,9 @@ Dans **SQL Editor**, exécute les fichiers dans cet ordre, uniquement s'ils ne s
 2. `supabase/migrations/20261230220000_gameplay.sql`
 3. `supabase/migrations/20261230233000_test_mode_no_player_limits.sql`
 4. `supabase/migrations/20261231000000_director_live.sql`
+5. `supabase/migrations/20261231130000_test_tools_latecomers.sql`
+6. `supabase/migrations/20261231150000_weighted_random_director.sql`
+7. `supabase/migrations/20261231160000_weighted_director_selection.sql`
 
 La première crée les tables, les types et le stockage privé des rôles. La seconde ajoute les fonctions RPC utilisées par l'application et les colonnes du déroulement des manches.
 
