@@ -100,7 +100,6 @@ function Game({ state, act, leave, testMode }) {
   const endDirectorHold = () => { if (holdTimer.current) clearTimeout(holdTimer.current); holdTimer.current = null }
   // Kept here so an incoming card does not erase what is being written.
   const [draft, setDraft] = useState({ text: '', kind: 'solo', targets: [] })
-  const [hidden, setHidden] = useState(false)
   const status = round?.status
   const between = !round || status === 'revealed'
 
@@ -113,8 +112,6 @@ function Game({ state, act, leave, testMode }) {
     lastCard.current = card?.id ?? lastCard.current
   }, [card])
   useEffect(() => { setView('home') }, [status, round?.number])
-
-  if (hidden) return <button className="blackout" onClick={() => setHidden(false)} aria-label="Réafficher" />
 
   let body
   if (view === 'pool') body = <Pool state={state} act={act} draft={draft} setDraft={setDraft} directorPanel={directorPanel} />
@@ -139,10 +136,9 @@ function Game({ state, act, leave, testMode }) {
       <div className="grow" />
       {view !== 'home' && <button className="btn back-btn" onClick={() => { setView('home'); setDirectorPanel(false) }}>Retour au jeu</button>}
       <nav>
-        <button className="btn nav-btn" onPointerDown={startDirectorHold} onPointerUp={endDirectorHold} onPointerLeave={endDirectorHold} onPointerCancel={endDirectorHold} onContextMenu={(e) => e.preventDefault()} onClick={() => { if (!holdTriggered.current) { setDirectorPanel(false); setView('pool') } }}>✍️ Pioche</button>
-        <button className="btn nav-btn active" onClick={() => { setDirectorPanel(false); setView('home') }}>🎲 Jeu</button>
+        <button className={`btn nav-btn ${view === 'home' ? 'active' : ''}`} onClick={() => { setDirectorPanel(false); setView('home') }}>🎲 Jeu</button>
+        <button className={`btn nav-btn ${view === 'pool' ? 'active' : ''}`} onPointerDown={startDirectorHold} onPointerUp={endDirectorHold} onPointerLeave={endDirectorHold} onPointerCancel={endDirectorHold} onContextMenu={(e) => e.preventDefault()} onClick={() => { if (!holdTriggered.current) { setDirectorPanel(false); setView('pool') } }}>✍️ Pioche</button>
       </nav>
-      <button className="btn quiet" onClick={() => { setView('home'); setHidden(true) }}>Masquer</button>
       {testMode && <TestPanel state={state} act={act} />}
     </>
   )
@@ -352,9 +348,20 @@ function Card({ state, act }) {
       </section>
     )
   }
+  const recentHistory = (state.history ?? []).slice(-2)
   return (
-    <section className="challenge-stage" aria-live="polite">
-      <div className={`challenge-card ${mine ? 'mine' : ''} card-enter`}>
+    <section className={`challenge-stage ${recentHistory.length ? 'has-history' : ''}`} aria-live="polite">
+      {recentHistory.length > 0 && (
+        <div className="challenge-history" aria-label="Historique récent">
+          {recentHistory.map((item, index) => (
+            <div className="history-message" key={item.id ?? `${item.content}-${index}`}>
+              <span className="history-check" aria-hidden="true">{item.skipped ? '↷' : '✓'}</span>
+              <span>{item.content}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className={`challenge-card ${mine ? 'mine' : ''} card-enter card-reveal`}>
         <div className="challenge-card-top">
           <span className="tag">{KIND[card.kind]}</span>
           <span className="challenge-count">{mine ? 'À TOI DE JOUER' : 'CARTE EN COURS'}</span>
