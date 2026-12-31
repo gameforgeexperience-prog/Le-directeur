@@ -7,13 +7,14 @@ create unique index if not exists players_recovery_token_hash_uidx
   on public.players (recovery_token_hash)
   where recovery_token_hash is not null;
 
-create or replace function public.set_player_recovery_token(p_room uuid, p_token text)
+create or replace function public.set_player_recovery_token(p_code text, p_token text)
 returns void
 language plpgsql
 security definer
 set search_path = ''
 as $function$
 declare
+  v_room_id uuid;
   v_player public.players;
 begin
   if auth.uid() is null then raise exception 'Connexion requise'; end if;
@@ -21,7 +22,9 @@ begin
     raise exception 'Code de récupération invalide';
   end if;
 
-  v_player := private.me(p_room);
+  select id into v_room_id from public.rooms where code = upper(trim(p_code));
+  if v_room_id is null then raise exception 'Partie introuvable'; end if;
+  v_player := private.me(v_room_id);
   update public.players
     set recovery_token_hash = encode(extensions.digest(p_token, 'sha256'), 'hex')
     where id = v_player.id;
@@ -75,7 +78,7 @@ begin
 end
 $function$;
 
-revoke all on function public.set_player_recovery_token(uuid, text) from public, anon;
+revoke all on function public.set_player_recovery_token(text, text) from public, anon;
 revoke all on function public.recover_player(text, text, text) from public, anon;
-grant execute on function public.set_player_recovery_token(uuid, text) to authenticated;
+grant execute on function public.set_player_recovery_token(text, text) to authenticated;
 grant execute on function public.recover_player(text, text, text) to authenticated;
