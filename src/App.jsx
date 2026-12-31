@@ -234,7 +234,7 @@ function Lobby({ state, act, leave }) {
           <span className="card-back-brand">LE DIRECTEUR</span>
           <span className="card-back-mark">?</span>
           <span className="card-back-title">Prochaine carte de rôle</span>
-          <span className="card-back-hint">En attente que tous les joueurs soient prêts</span>
+          <span className="card-back-hint">{state.is_host ? 'Lance la manche quand tu es prêt' : 'En attente que tous les joueurs soient prêts'}</span>
         </div>
       )}
       {finished ? (
@@ -252,6 +252,9 @@ function Lobby({ state, act, leave }) {
           <button className="btn primary" onClick={() => act('set_ready', { p_ready: !me.ready })}>
             {me.ready ? 'Prêt ✓ (annuler)' : 'Je suis prêt'}
           </button>
+          {reveal && transitionDone && state.is_host && (
+            <button className="btn" onClick={() => act('start_next_round', {})}>Lancer la manche</button>
+          )}
           {state.is_host && (
             <button className="btn quiet" onClick={() => {
               if (window.confirm('Terminer la soirée pour tout le groupe ?')) act('end_room', {})
