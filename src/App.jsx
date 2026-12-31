@@ -4,6 +4,7 @@ import { supabase } from './lib/supabase.js'
 import { ring, unlockSound } from './lib/sound.js'
 
 const KIND = { question: 'QUESTION', everyone: 'DÉFI', solo: 'DÉFI' }
+const RANKING_DISPLAY_MS = 7000
 
 const targetLabel = (targets, players) =>
   targets.length === 0 ? 'Tout le monde' : targets.map((id) => players.find((p) => p.id === id)?.name).join(', ')
@@ -185,9 +186,19 @@ function Lobby({ state, act, leave }) {
   const finished = room.status === 'finished'
   const ranking = [...players].sort((a, b) => b.score - a.score)
   const link = `${window.location.origin}${window.location.pathname}?room=${room.code}`
+  const transitionRound = reveal && !finished ? round?.number : null
+  const [transitionDone, setTransitionDone] = useState(false)
+  useEffect(() => {
+    setTransitionDone(false)
+    if (transitionRound == null) return
+    const id = setTimeout(() => setTransitionDone(true), RANKING_DISPLAY_MS)
+    return () => clearTimeout(id)
+  }, [transitionRound])
+  const showReveal = reveal && (!transitionDone || finished)
+  const showRanking = finished || !reveal || !transitionDone
   return (
     <>
-      {reveal && (
+      {showReveal && (
         <>
           <div className="card card-enter reveal-card">
             <p className="muted">Le Directeur était</p>
@@ -205,27 +216,39 @@ function Lobby({ state, act, leave }) {
           <button className="btn" onClick={() => navigator.share ? navigator.share({ url: link }).catch(() => {}) : navigator.clipboard?.writeText(link)}>Partager le lien</button>
         </div>
       )}
-      <ul>
-        {(round ? ranking : players).map((p, index) => (
-          <li key={p.id} className="card-enter ranking-row" style={{ animationDelay: `${index * 70}ms` }}>
-            <span>{p.name}</span>
-            <span>
-              {round && <b>{reveal?.points[p.id] > 0 ? '+' : ''}{reveal?.points[p.id] ?? 0} · {p.score} pts </b>}
-              {!finished && (p.ready ? '✓' : '…')}
-            </span>
-          </li>
-        ))}
-      </ul>
+      {showRanking && (
+        <ul>
+          {(round ? ranking : players).map((p, index) => (
+            <li key={p.id} className="card-enter ranking-row" style={{ animationDelay: `${index * 70}ms` }}>
+              <span>{p.name}</span>
+              <span>
+                {round && <b>{reveal?.points[p.id] > 0 ? '+' : ''}{reveal?.points[p.id] ?? 0} · {p.score} pts </b>}
+                {!finished && (p.ready ? '✓' : '…')}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {reveal && transitionDone && !finished && (
+        <div className="card-back role-back role-waiting card-enter" aria-live="polite">
+          <span className="card-back-brand">LE DIRECTEUR</span>
+          <span className="card-back-mark">?</span>
+          <span className="card-back-title">Prochaine carte de rôle</span>
+          <span className="card-back-hint">En attente que tous les joueurs soient prêts</span>
+        </div>
+      )}
       {finished ? (
         <button className="btn primary" onClick={leave}>Nouvelle soirée</button>
       ) : (
         <>
-          <p className="muted center">Cartes par manche (pour tout le monde)</p>
-          <div className="row">
-            {[3, 5].map((n) => (
-              <button key={n} className={`btn ${room.count === n ? 'selected' : ''}`} onClick={() => act('set_count', { p_count: n })}>{n}</button>
-            ))}
-          </div>
+          {!reveal && <p className="muted center">Cartes par manche (pour tout le monde)</p>}
+          {!reveal && (
+            <div className="row">
+              {[3, 5].map((n) => (
+                <button key={n} className={`btn ${room.count === n ? 'selected' : ''}`} onClick={() => act('set_count', { p_count: n })}>{n}</button>
+              ))}
+            </div>
+          )}
           <button className="btn primary" onClick={() => act('set_ready', { p_ready: !me.ready })}>
             {me.ready ? 'Prêt ✓ (annuler)' : 'Je suis prêt'}
           </button>

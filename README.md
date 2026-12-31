@@ -15,7 +15,7 @@
 
 - Aucun minimum ni maximum de joueurs ; 3 ou 5 cartes par manche.
 - Le rôle de Directeur est tiré secrètement à chaque manche ; les passages dans les cinq dernières manches réduisent sa probabilité sans exclure un joueur, donc les doublons sont possibles.
-- Entre deux manches, le classement est animé ; quand tous les joueurs sont prêts, la nouvelle carte de rôle apparaît face cachée et se retourne au toucher.
+- Entre deux manches, le classement est animé pendant 7 secondes, puis une carte de rôle d’attente face cachée s’affiche ; quand tous les joueurs sont prêts, la nouvelle carte de rôle apparaît et se retourne au toucher.
 - L’hôte peut terminer manuellement la soirée entre deux manches ; le classement final s’affiche alors pour tout le groupe.
 - La carte suivante attend la fin de la carte en cours et de sa fenêtre de devinette.
 - Un seul vote correct suffit à démasquer le Directeur.
