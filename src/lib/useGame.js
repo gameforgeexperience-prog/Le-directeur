@@ -120,7 +120,9 @@ export function useGame() {
       const next = joinCode
         ? await rpc('join_room', { p_code: joinCode, p_nickname: nickname })
         : await rpc('create_room', { p_nickname: nickname })
-      const token = read(tokenKey(next)) || makeRecoveryToken()
+      // Always issue a fresh token for this membership. Reusing a room-wide local token
+      // could assign the same recovery secret to two different players on one browser.
+      const token = makeRecoveryToken()
       await rpc('set_player_recovery_token', { p_code: next, p_token: token })
       write(tokenKey(next), token)
       write(CODE_KEY, next)
