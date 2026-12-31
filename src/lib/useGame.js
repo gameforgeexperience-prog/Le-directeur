@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase, storageSuffix } from './supabase.js'
 
 const CODE_KEY = `directeur-room${storageSuffix}`
-const TOKEN_KEY = `directeur-recovery${storageSuffix}`
+const tokenKey = (roomCode) => `directeur-recovery-${String(roomCode).toUpperCase()}${storageSuffix}`
 const read = (key) => { try { return localStorage.getItem(key) } catch { return null } }
 const write = (key, value) => {
   try {
@@ -120,9 +120,9 @@ export function useGame() {
       const next = joinCode
         ? await rpc('join_room', { p_code: joinCode, p_nickname: nickname })
         : await rpc('create_room', { p_nickname: nickname })
-      const token = read(TOKEN_KEY) || makeRecoveryToken()
+      const token = read(tokenKey(next)) || makeRecoveryToken()
       await rpc('set_player_recovery_token', { p_code: next, p_token: token })
-      write(TOKEN_KEY, token)
+      write(tokenKey(next), token)
       write(CODE_KEY, next)
       setRecoveryCode(token)
       setState(null)
@@ -141,7 +141,7 @@ export function useGame() {
         p_nickname: nickname.trim(),
         p_token: token.trim().toLowerCase(),
       })
-      write(TOKEN_KEY, token.trim().toLowerCase())
+      write(tokenKey(next), token.trim().toLowerCase())
       write(CODE_KEY, next)
       setRecoveryCode('')
       setState(null)
