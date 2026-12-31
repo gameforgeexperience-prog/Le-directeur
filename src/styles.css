@@ -65,14 +65,17 @@ input:focus,textarea:focus,select:focus { border-color:#8b5cf6; outline:none; }
 @media (max-height:700px) { .challenge-card { min-height:clamp(330px,55dvh,520px); padding:16px; } .challenge-card-content { gap:10px; padding:14px 0; } .challenge-emoji { font-size:46px; } .challenge-text { font-size:clamp(26px,6vw,36px); } }
 .card.mine { border-color:#ffd23f; }
 .role-card { min-height:48dvh; }
-.role-card.card-enter { animation:role-reveal .55s cubic-bezier(.2,.8,.2,1) both; }
+.role-back { width:100%; min-height:48dvh; }
+.role-card.card-enter,.role-back.card-enter { animation:role-reveal .55s cubic-bezier(.2,.8,.2,1) both; }
 .role-card.role-director { border-color:#ffd23f; }
 .role-card.role-innocent { border-color:#4fd8ff; }
 .role-director .big { color:#ffd23f; }
 .role-innocent .big { color:#4fd8ff; }
 .role-icon { font-size:clamp(44px,12vw,64px); line-height:1; }
+.reveal-card { border-color:#ffd23f; }
+.ranking-row { animation-duration:.35s; }
 @keyframes role-reveal { from { opacity:0; transform:translateY(18px) rotate(-2deg) scale(.96); } to { opacity:1; transform:translateY(0) rotate(0) scale(1); } }
-@media (prefers-reduced-motion: reduce) { .role-card.card-enter { animation:none; } }
+@media (prefers-reduced-motion: reduce) { .role-card.card-enter,.role-back.card-enter,.reveal-card,.ranking-row { animation:none; } }
 .panel { display:flex; flex-direction:column; gap:10px; padding:12px; background:#211a42; border:2px solid #372c6b; border-radius:18px; }
 .on { border-color:#c6ff4a!important; }
 .pick { display:flex; flex-direction:column; align-items:flex-start; gap:6px; text-align:left; min-height:48px; }
