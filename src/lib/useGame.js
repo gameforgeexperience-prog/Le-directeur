@@ -121,7 +121,7 @@ export function useGame() {
         ? await rpc('join_room', { p_code: joinCode, p_nickname: nickname })
         : await rpc('create_room', { p_nickname: nickname })
       const token = read(TOKEN_KEY) || makeRecoveryToken()
-      await rpc('set_player_recovery_token', { p_room: await rpc('get_room_id', { p_code: next }).catch(() => null), p_token: token })
+      await rpc('set_player_recovery_token', { p_code: next, p_token: token })
       write(TOKEN_KEY, token)
       write(CODE_KEY, next)
       setRecoveryCode(token)
