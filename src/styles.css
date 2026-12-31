@@ -58,4 +58,7 @@ body { margin: 0; min-width: 320px; }
   .chips button.on { background: #8b5cf6; }
   .secret { -webkit-text-security: disc; }
   button { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .test-flag { align-self: center; padding: 2px 12px; font-size: 12px; font-weight: 800; color: #140f2a; background: #ff7fb0; border-radius: 8px; }
+  summary { min-height: 32px; cursor: pointer; }
+  .debug { max-height: 50vh; overflow: auto; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 }
