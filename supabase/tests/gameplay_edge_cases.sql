@@ -8,7 +8,7 @@ do $$
 declare
   u uuid := gen_random_uuid();
   recovery_user uuid := gen_random_uuid();
-  code text;
+  room_code text;
   room uuid;
   host_player uuid;
   director uuid;
@@ -21,7 +21,7 @@ declare
   state jsonb;
   debug_state jsonb;
   rejected boolean := false;
-  recovered_code text;
+  recovered_room_code text;
 begin
   insert into auth.users (id, aud, role, is_anonymous, created_at, updated_at)
   values
@@ -30,8 +30,8 @@ begin
   perform set_config('request.jwt.claim.sub', u::text, true);
 
   -- Set up a four-player test room and start a round.
-  code := public.create_room('EdgeHost');
-  select r.id into room from public.rooms r where r.code = code;
+  room_code := public.create_room('EdgeHost');
+  select r.id into room from public.rooms r where r.code = room_code;
   select p.id into host_player from public.players p where p.room_id = room and p.user_id = u;
   perform public.test_enable(room);
   perform public.test_add_player(room);
@@ -40,7 +40,7 @@ begin
   perform public.test_action(room, 'bots');
   perform public.set_ready(room, true);
 
-  state := public.get_state(code);
+  state := public.get_state(room_code);
   if state->'round'->>'status' <> 'active' then
     raise exception 'FAIL: round did not start';
   end if;
@@ -110,10 +110,10 @@ begin
 
   -- Recovery: a fresh authenticated session can reclaim the same player.
   perform public.test_play_as(room, host_player);
-  perform public.set_player_recovery_token(code, token);
+  perform public.set_player_recovery_token(room_code, token);
   perform set_config('request.jwt.claim.sub', recovery_user::text, true);
-  recovered_code := public.recover_player(code, 'EdgeHost', token);
-  if recovered_code <> code or not exists (
+  recovered_code := public.recover_player(room_code, 'EdgeHost', token);
+  if recovered_code <> room_code or not exists (
     select 1 from public.players p where p.id = host_player and p.user_id = recovery_user
   ) then
     raise exception 'FAIL: recovery did not rebind the player to the new session';
