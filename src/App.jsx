@@ -84,6 +84,20 @@ function useWakeLock(on) {
 function Game({ state, act, leave, testMode }) {
   const { room, round, card, guess, players, me } = state
   const [view, setView] = useState('home') // home | pool | scores | role
+  const [directorPanel, setDirectorPanel] = useState(false)
+  const holdTimer = useRef(null)
+  const holdTriggered = useRef(false)
+  const startDirectorHold = () => {
+    holdTriggered.current = false
+    holdTimer.current = setTimeout(() => {
+      if (state.role === 'director') {
+        holdTriggered.current = true
+        setDirectorPanel(true)
+        setView('pool')
+      }
+    }, 650)
+  }
+  const endDirectorHold = () => { if (holdTimer.current) clearTimeout(holdTimer.current); holdTimer.current = null }
   // Kept here so an incoming card does not erase what is being written.
   const [draft, setDraft] = useState({ text: '', kind: 'solo', targets: [] })
   const [hidden, setHidden] = useState(false)
@@ -103,7 +117,7 @@ function Game({ state, act, leave, testMode }) {
   if (hidden) return <button className="blackout" onClick={() => setHidden(false)} aria-label="Réafficher" />
 
   let body
-  if (view === 'pool') body = <Pool state={state} act={act} draft={draft} setDraft={setDraft} />
+  if (view === 'pool') body = <Pool state={state} act={act} draft={draft} setDraft={setDraft} directorPanel={directorPanel} />
   else if (view === 'scores') body = <Scores players={players} me={me} code={room.code} />
   else if (view === 'role') body = <Role state={state} go={setView} />
   else if (between) body = <Lobby state={state} act={act} leave={leave} />
@@ -116,17 +130,17 @@ function Game({ state, act, leave, testMode }) {
     <>
       {state.test && <p className="test-flag">PARTIE DE TEST</p>}
       <header>
-        <span>{me.name}</span>
-        <span className="muted">{round ? `Manche ${round.number} / ${players.length}` : `Code ${room.code}`}</span>
+        <button className="header-player" onClick={() => setView('role')}>◉ {me.name}</button>
+        <span className="header-meta">{round ? `Manche ${round.number} · ${me.score} pts` : `Code ${room.code}`}</span>
       </header>
       {card && !between && <button className="banner" onClick={() => setView('home')}>🔔 Nouvelle carte</button>}
       {body}
+      {view === 'home' && <RankingPreview players={players} me={me} />}
       <div className="grow" />
-      {view !== 'home' && <button className="btn" onClick={() => setView('home')}>Retour</button>}
+      {view !== 'home' && <button className="btn back-btn" onClick={() => { setView('home'); setDirectorPanel(false) }}>Retour au jeu</button>}
       <nav>
-        <button className="btn" onClick={() => setView('pool')}>Pioche</button>
-        <button className="btn" onClick={() => setView('scores')}>Scores</button>
-        {!between && <button className="btn" onClick={() => setView('role')}>Mon rôle</button>}
+        <button className="btn nav-btn" onPointerDown={startDirectorHold} onPointerUp={endDirectorHold} onPointerLeave={endDirectorHold} onPointerCancel={endDirectorHold} onContextMenu={(e) => e.preventDefault()} onClick={() => { if (!holdTriggered.current) { setDirectorPanel(false); setView('pool') } }}>✍️ Pioche</button>
+        <button className="btn nav-btn active" onClick={() => { setDirectorPanel(false); setView('home') }}>🎲 Jeu</button>
       </nav>
       <button className="btn quiet" onClick={() => { setView('home'); setHidden(true) }}>Masquer</button>
       {testMode && <TestPanel state={state} act={act} />}
@@ -201,14 +215,13 @@ function Waiting({ state }) {
 }
 
 // Same layout and same number of buttons for both roles.
-function Role({ state, go }) {
+function Role({ state }) {
   const director = state.role === 'director'
   return (
-    <div className="card tall">
-      <p className="muted">Tu es</p>
+    <div className="card role-card">
+      <p className="muted">TON RÔLE</p>
       <h2 className="big">{director ? 'DIRECTEUR' : 'INNOCENT'}</h2>
-      <p>{director ? 'Envoie les cartes sans te faire voir.' : 'Observe et trouve le Directeur.'}</p>
-      <button className="btn primary" onClick={() => go('pool')}>Ouvrir la pioche</button>
+      <p>{director ? 'Garde ton rôle secret. Tes commandes restent discrètes.' : 'Observe la partie et trouve qui dirige.'}</p>
     </div>
   )
 }
@@ -224,8 +237,9 @@ function usePeek() {
   }]
 }
 
-function Pool({ state, act, draft, setDraft }) {
-  const [tab, setTab] = useState('write')
+function Pool({ state, act, draft, setDraft, directorPanel = false }) {
+  const [tab, setTab] = useState(directorPanel ? 'cards' : 'write')
+  useEffect(() => { if (directorPanel) setTab('cards') }, [directorPanel])
   const { text, kind, targets } = draft
   const set = (patch) => setDraft((d) => ({ ...d, ...patch }))
   const toggle = (id) => set({ targets: targets.includes(id) ? targets.filter((t) => t !== id) : [...targets, id] })
@@ -234,9 +248,13 @@ function Pool({ state, act, draft, setDraft }) {
   }
   return (
     <>
+      <div className="pool-heading">
+        <h2 className="title">Pioche</h2>
+        <p className="muted">{directorPanel && state.role === 'director' ? 'Espace Directeur' : 'Ajoute tes idées à la pioche'}</p>
+      </div>
       <div className="row">
         <button className={`btn ${tab === 'write' ? 'selected' : ''}`} onClick={() => setTab('write')}>Écrire</button>
-        <button className={`btn ${tab === 'cards' ? 'selected' : ''}`} onClick={() => setTab('cards')}>Cartes</button>
+        <button className={`btn ${tab === 'cards' ? 'selected' : ''}`} onClick={() => setTab('cards')}>{state.role === 'director' ? 'Cartes à envoyer' : 'Mes cartes'}</button>
       </div>
       {tab === 'cards' ? (
         state.pool ? <Send state={state} act={act} /> : <MyCards cards={state.my_cards} />
@@ -363,6 +381,18 @@ function Vote({ state, act }) {
       </div>
       <button className="btn primary" disabled={!choice} onClick={() => act('vote_director', { p_player: choice })}>Voter</button>
     </>
+  )
+}
+
+function RankingPreview({ players, me }) {
+  const ranking = [...players].sort((a, b) => b.score - a.score)
+  return (
+    <details className="ranking-preview">
+      <summary>🏆 Classement · {ranking.length} joueurs</summary>
+      <ol>
+        {ranking.map((p, i) => <li key={p.id} className={p.id === me.id ? 'is-me' : ''}><span>{i + 1}. {p.name}</span><b>{p.score} pts</b></li>)}
+      </ol>
+    </details>
   )
 }
 
