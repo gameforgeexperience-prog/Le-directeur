@@ -226,6 +226,19 @@ npm run simulate -- --players 8 --rounds 5
 
 Le simulateur automatise le parcours serveur et les actions des bots. Il ne remplace pas encore un test visuel sur plusieurs téléphones (notifications, affichage, ergonomie et comportement du navigateur).
 
+
+
+### Lancer le simulateur depuis GitHub (sans installation locale)
+
+Le workflow **Simulation automatique du jeu** permet de lancer le script directement depuis GitHub Actions :
+
+1. Ouvre l’onglet **Actions** du dépôt.
+2. Sélectionne **Simulation automatique du jeu** dans la colonne de gauche.
+3. Clique sur **Run workflow**, choisis le nombre de joueurs et de manches, puis confirme.
+4. Ouvre l’exécution pour consulter les étapes et le résultat détaillé.
+
+Le workflow utilise les variables de dépôt `VITE_SUPABASE_URL` et `VITE_SUPABASE_PUBLISHABLE_KEY`, déjà utilisées pour le déploiement. Si l’une manque, l’exécution s’arrête avec un message explicite. Aucune clé `service_role` n’est nécessaire.
+
 ## Structure du dépôt
 
 ~~~text

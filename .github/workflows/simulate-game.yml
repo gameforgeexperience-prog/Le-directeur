@@ -1,0 +1,44 @@
+name: Simulation automatique du jeu
+
+on:
+  workflow_dispatch:
+    inputs:
+      players:
+        description: Nombre de joueurs fictifs (2 à 20)
+        required: true
+        default: "4"
+        type: string
+      rounds:
+        description: Nombre de manches (1 à 10)
+        required: true
+        default: "2"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Installer les dépendances
+        run: npm ci
+      - name: Vérifier la configuration Supabase
+        env:
+          SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          test -n "$SUPABASE_URL" || { echo "::error::Variable VITE_SUPABASE_URL absente dans Settings > Secrets and variables > Actions > Variables."; exit 1; }
+          test -n "$SUPABASE_KEY" || { echo "::error::Variable VITE_SUPABASE_PUBLISHABLE_KEY absente dans Settings > Secrets and variables > Actions > Variables."; exit 1; }
+      - name: Simuler une partie
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: npm run simulate -- --players "${{ inputs.players }}" --rounds "${{ inputs.rounds }}"
