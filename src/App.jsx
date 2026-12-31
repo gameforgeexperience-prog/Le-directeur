@@ -336,9 +336,22 @@ function Send({ state, act }) {
 
 function Card({ state, act }) {
   const { card, me, players } = state
+  const [turned, setTurned] = useState(false)
   const mine = card.targets.includes(me.id)
   const canFinish = card.targets.length === 0 || mine
   const question = card.kind === 'question'
+  if (!turned) {
+    return (
+      <section className="challenge-stage" aria-live="polite">
+        <button className="card-back card-enter" onClick={() => setTurned(true)} aria-label="Retourner la carte et découvrir le défi">
+          <span className="card-back-brand">LE DIRECTEUR</span>
+          <span className="card-back-mark">?</span>
+          <span className="card-back-title">Une carte est tombée</span>
+          <span className="card-back-hint">Touche pour la retourner</span>
+        </button>
+      </section>
+    )
+  }
   return (
     <section className="challenge-stage" aria-live="polite">
       <div className={`challenge-card ${mine ? 'mine' : ''} card-enter`}>
