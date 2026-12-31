@@ -130,7 +130,7 @@ function Game({ state, act, leave, testMode }) {
     <>
       {state.test && <p className="test-flag">PARTIE DE TEST</p>}
       <header>
-        <button className="header-player" onClick={() => setView('role')}>◉ {me.name}</button>
+        {!between && state.role ? <button className="header-player" onClick={() => setView('role')}>◉ {me.name}</button> : <span className="header-player">◉ {me.name}</span>}
         <span className="header-meta">{round ? `Manche ${round.number} · ${me.score} pts` : `Code ${room.code}`}</span>
       </header>
       {card && !between && <button className="banner" onClick={() => setView('home')}>🔔 Nouvelle carte</button>}
