@@ -108,7 +108,7 @@ function Game({ state, act, leave, testMode }) {
   const lastCard = useRef(null)
   useEffect(() => {
     // Ring without leaving the pioche: someone may be writing or sending.
-    if (card && card.id !== lastCard.current) { ring(); setView((v) => (v === 'pool' ? v : 'home')); setHidden(false) }
+    if (card && card.id !== lastCard.current) { ring(); setView((v) => (v === 'pool' ? v : 'home')) }
     lastCard.current = card?.id ?? lastCard.current
   }, [card])
   useEffect(() => { setView('home') }, [status, round?.number])
@@ -348,7 +348,7 @@ function Card({ state, act }) {
       </section>
     )
   }
-  const recentHistory = (state.history ?? []).slice(-2)
+  const recentHistory = (state.history ?? []).slice(0, 2).reverse()
   return (
     <section className={`challenge-stage ${recentHistory.length ? 'has-history' : ''}`} aria-live="polite">
       {recentHistory.length > 0 && (
