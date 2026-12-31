@@ -118,21 +118,30 @@ function Game({ state, act, leave, testMode, recoveryCode, dismissRecoveryCode }
   // Kept here so an incoming card does not erase what is being written.
   const [draft, setDraft] = useState({ text: '', kind: 'solo', targets: [] })
   const status = round?.status
-  const between = !round || status === 'revealed'
+  const roomFinished = room.status === 'finished'
+  const between = roomFinished || !round || status === 'revealed'
   const myScore = players.find((p) => p.id === me.id)?.score ?? 0
 
-  useWakeLock(status === 'setup' || status === 'active')
+  useWakeLock(!roomFinished && (status === 'setup' || status === 'active'))
 
   const lastCard = useRef(null)
+  const previousRound = useRef(round?.number)
   useEffect(() => {
     // Ring without leaving the pioche: someone may be writing or sending.
-    if (card && card.id !== lastCard.current) { ring(); setView((v) => (v === 'pool' ? v : 'home')) }
+    if (card && card.id !== lastCard.current) { ring(); setView((v) => (v === 'pool' || v === 'role' ? v : 'home')) }
     lastCard.current = card?.id ?? lastCard.current
   }, [card])
-  useEffect(() => { setView('home'); setDirectorPanel(false) }, [status, round?.number])
+  useEffect(() => {
+    const roundChanged = previousRound.current !== round?.number
+    previousRound.current = round?.number
+    setDirectorPanel(false)
+    if (roundChanged && round && state.role) setView('role')
+    else setView('home')
+  }, [status, round?.number])
 
   let body
-  if (view === 'pool') body = <Pool state={state} act={act} draft={draft} setDraft={setDraft} directorPanel={directorPanel} />
+  if (roomFinished) body = <Lobby state={state} act={act} leave={leave} />
+  else if (view === 'pool') body = <Pool state={state} act={act} draft={draft} setDraft={setDraft} directorPanel={directorPanel} />
   else if (view === 'scores') body = <Scores players={players} me={me} code={room.code} />
   else if (view === 'role') body = <Role key={`${round?.number ?? 'lobby'}-${state.role ?? 'none'}`} state={state} />
   else if (between) body = <Lobby state={state} act={act} leave={leave} />
@@ -161,12 +170,12 @@ function Game({ state, act, leave, testMode, recoveryCode, dismissRecoveryCode }
       {body}
       {view === 'home' && !between && <RankingPreview players={players} me={me} />}
       <div className="grow" />
-      {view !== 'home' && <button className="btn back-btn" onClick={() => { setView('home'); setDirectorPanel(false) }}>Retour au jeu</button>}
-      <nav>
+      {view !== 'home' && !roomFinished && <button className="btn back-btn" onClick={() => { setView('home'); setDirectorPanel(false) }}>Retour au jeu</button>}
+      {!roomFinished && <nav>
         <button className={`btn nav-btn ${view === 'home' ? 'active' : ''}`} onClick={() => { setDirectorPanel(false); setView('home') }}>🎲 Jeu</button>
         <button className={`btn nav-btn ${view === 'pool' ? 'active' : ''}`} onPointerDown={startDirectorHold} onPointerUp={endDirectorHold} onPointerLeave={endDirectorHold} onPointerCancel={endDirectorHold} onContextMenu={(e) => e.preventDefault()} onClick={() => { if (holdTriggered.current) { holdTriggered.current = false; return } setDirectorPanel(false); setView('pool') }}>✍️ Pioche</button>
-      </nav>
-      {testMode && <TestPanel state={state} act={act} />}
+      </nav>}
+      {testMode && !roomFinished && <TestPanel state={state} act={act} />}
     </>
   )
 }
@@ -179,14 +188,17 @@ function Lobby({ state, act, leave }) {
   return (
     <>
       {reveal && (
-        <div className="card">
-          <p className="muted">Le Directeur était</p>
-          <h2 className="big">{players.find((p) => p.id === reveal.director)?.name}</h2>
-          <p>{reveal.found ? 'Démasqué !' : 'Pas démasqué : +4'}</p>
-        </div>
+        <>
+          <div className="card card-enter reveal-card">
+            <p className="muted">Le Directeur était</p>
+            <h2 className="big">{players.find((p) => p.id === reveal.director)?.name}</h2>
+            <p>{reveal.found ? 'Démasqué !' : 'Pas démasqué : +4'}</p>
+          </div>
+          <h2 className="title">Classement · Manche {round.number}</h2>
+        </>
       )}
-      {finished && <h2 className="title">Vainqueur : {ranking.filter((p) => p.score === ranking[0].score).map((p) => p.name).join(' et ')}</h2>}
-      {!round && (
+      {finished && <h2 className="title card-enter">Vainqueur : {ranking.filter((p) => p.score === ranking[0].score).map((p) => p.name).join(' et ')}</h2>}
+      {!round && !finished && (
         <div className="card">
           <p className="muted">Code de la partie</p>
           <h2 className="big">{room.code}</h2>
@@ -194,8 +206,8 @@ function Lobby({ state, act, leave }) {
         </div>
       )}
       <ul>
-        {(round ? ranking : players).map((p) => (
-          <li key={p.id}>
+        {(round ? ranking : players).map((p, index) => (
+          <li key={p.id} className="card-enter ranking-row" style={{ animationDelay: `${index * 70}ms` }}>
             <span>{p.name}</span>
             <span>
               {round && <b>{reveal?.points[p.id] > 0 ? '+' : ''}{reveal?.points[p.id] ?? 0} · {p.score} pts </b>}
@@ -217,6 +229,11 @@ function Lobby({ state, act, leave }) {
           <button className="btn primary" onClick={() => act('set_ready', { p_ready: !me.ready })}>
             {me.ready ? 'Prêt ✓ (annuler)' : 'Je suis prêt'}
           </button>
+          {state.is_host && (
+            <button className="btn quiet" onClick={() => {
+              if (window.confirm('Terminer la soirée pour tout le groupe ?')) act('end_room', {})
+            }}>Terminer la soirée</button>
+          )}
         </>
       )}
     </>
@@ -239,7 +256,18 @@ function Waiting({ state }) {
 
 // Same layout and same number of buttons for both roles.
 function Role({ state }) {
+  const [turned, setTurned] = useState(false)
   const director = state.role === 'director'
+  if (!turned) {
+    return (
+      <button className="card-back role-back card-enter" onClick={() => setTurned(true)} aria-label="Retourner la carte pour découvrir ton rôle">
+        <span className="card-back-brand">LE DIRECTEUR</span>
+        <span className="card-back-mark">?</span>
+        <span className="card-back-title">Ta carte de rôle</span>
+        <span className="card-back-hint">Manche {state.round?.number ?? '—'} · Touche pour découvrir</span>
+      </button>
+    )
+  }
   return (
     <div className={`card role-card card-enter ${director ? 'role-director' : 'role-innocent'}`} aria-live="polite">
       <p className="muted">TON RÔLE · MANCHE {state.round?.number ?? '—'}</p>
