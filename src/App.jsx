@@ -144,7 +144,7 @@ function Game({ state, act, leave, testMode, recoveryCode, dismissRecoveryCode }
   if (roomFinished) body = <Lobby state={state} act={act} leave={leave} />
   else if (view === 'pool') body = <Pool state={state} act={act} draft={draft} setDraft={setDraft} directorPanel={directorPanel} />
   else if (view === 'scores') body = <Scores players={players} me={me} code={room.code} />
-  else if (view === 'role') body = <Role key={`${round?.number ?? 'lobby'}-${state.role ?? 'none'}`} state={state} />
+  else if (view === 'role') body = <Role key={`${round?.number ?? 'lobby'}-${state.role ?? 'none'}`} state={state} onDone={() => setView('home')} />
   else if (between) body = <Lobby state={state} act={act} leave={leave} />
   else if (status === 'voting') body = <Vote state={state} act={act} />
   else if (guess) body = <Guess state={state} act={act} />
@@ -171,7 +171,7 @@ function Game({ state, act, leave, testMode, recoveryCode, dismissRecoveryCode }
       {body}
       {view === 'home' && !between && <RankingPreview players={players} me={me} />}
       <div className="grow" />
-      {view !== 'home' && !roomFinished && <button className="btn back-btn" onClick={() => { setView('home'); setDirectorPanel(false) }}>Retour au jeu</button>}
+      {view !== 'home' && view !== 'role' && !roomFinished && <button className="btn back-btn" onClick={() => { setView('home'); setDirectorPanel(false) }}>Retour au jeu</button>}
       {!roomFinished && <nav>
         <button className={`btn nav-btn ${view === 'home' ? 'active' : ''}`} onClick={() => { setDirectorPanel(false); setView('home') }}>🎲 Jeu</button>
         <button className={`btn nav-btn ${view === 'pool' ? 'active' : ''}`} onPointerDown={startDirectorHold} onPointerUp={endDirectorHold} onPointerLeave={endDirectorHold} onPointerCancel={endDirectorHold} onContextMenu={(e) => e.preventDefault()} onClick={() => { if (holdTriggered.current) { holdTriggered.current = false; return } setDirectorPanel(false); setView('pool') }}>✍️ Pioche</button>
@@ -278,26 +278,37 @@ function Waiting({ state }) {
 }
 
 // Same layout and same number of buttons for both roles.
-function Role({ state }) {
+function Role({ state, onDone }) {
   const [turned, setTurned] = useState(false)
   const director = state.role === 'director'
-  if (!turned) {
-    return (
-      <button className="card-back role-back card-enter" onClick={() => setTurned(true)} aria-label="Retourner la carte pour découvrir ton rôle">
-        <span className="card-back-brand">LE DIRECTEUR</span>
-        <span className="card-back-mark">?</span>
-        <span className="card-back-title">Ta carte de rôle</span>
-        <span className="card-back-hint">Manche {state.round?.number ?? '—'} · Touche pour découvrir</span>
-      </button>
-    )
-  }
   return (
-    <div className={`card role-card card-enter ${director ? 'role-director' : 'role-innocent'}`} aria-live="polite">
-      <p className="muted">TON RÔLE · MANCHE {state.round?.number ?? '—'}</p>
-      <div className="role-icon" aria-hidden="true">{director ? '🎭' : '🔎'}</div>
-      <h2 className="big">{director ? 'DIRECTEUR' : 'INNOCENT'}</h2>
-      <p>{director ? 'Garde ton rôle secret. Tes commandes restent discrètes.' : 'Observe la partie et trouve qui dirige.'}</p>
-    </div>
+    <section className="role-stage">
+      <div className={`flip-card role-flip card-enter ${turned ? 'is-turned' : ''}`}>
+        <button
+          type="button"
+          className="flip-card-face flip-card-back card-back role-back"
+          onClick={() => setTurned(true)}
+          aria-label="Retourner la carte pour découvrir ton rôle"
+          aria-hidden={turned}
+          inert={turned}
+          tabIndex={turned ? -1 : 0}
+        >
+          <span className="card-back-brand">LE DIRECTEUR</span>
+          <span className="card-back-mark">?</span>
+          <span className="card-back-title">Ta carte de rôle</span>
+          <span className="card-back-hint">Manche {state.round?.number ?? '—'} · Touche pour découvrir</span>
+        </button>
+        <div className="flip-card-face flip-card-front" aria-hidden={!turned} inert={!turned}>
+          <div className={`card role-card ${director ? 'role-director' : 'role-innocent'}`} aria-live="polite">
+            <p className="muted">TON RÔLE · MANCHE {state.round?.number ?? '—'}</p>
+            <div className="role-icon" aria-hidden="true">{director ? '🎭' : '🔎'}</div>
+            <h2 className="big">{director ? 'DIRECTEUR' : 'INNOCENT'}</h2>
+            <p>{director ? 'Garde ton rôle secret. Tes commandes restent discrètes.' : 'Observe la partie et trouve qui dirige.'}</p>
+          </div>
+        </div>
+      </div>
+      {turned && <button className="btn primary role-start card-enter" onClick={onDone}>C’est parti ✓</button>}
+    </section>
   )
 }
 
@@ -412,25 +423,17 @@ function Send({ state, act }) {
 function Card({ state, act }) {
   const { card, me, players } = state
   const [turned, setTurned] = useState(false)
-  const mine = card.targets.includes(me.id)
-  const canFinish = card.targets.length === 0 || mine
+  const targeted = card.targets.includes(me.id)
+  const mine = card.targets.length === 0 || targeted
   const question = card.kind === 'question'
-  if (!turned) {
-    return (
-      <section className="challenge-stage" aria-live="polite">
-        <button className="card-back card-enter" onClick={() => setTurned(true)} aria-label="Retourner la carte et découvrir le défi">
-          <span className="card-back-brand">LE DIRECTEUR</span>
-          <span className="card-back-mark">?</span>
-          <span className="card-back-title">Une carte est tombée</span>
-          <span className="card-back-hint">Touche pour la retourner</span>
-        </button>
-      </section>
-    )
-  }
   const recentHistory = (state.history ?? []).slice(0, 2).reverse()
+  const targetText = card.targets.length === 0 ? 'Pour tout le groupe' : targeted ? 'C’est pour toi' : targetLabel(card.targets, players)
+  const instruction = question
+    ? mine ? 'Réponds à la question, puis tente de deviner l’auteur.' : 'En attendant la réponse du joueur visé.'
+    : mine ? 'À toi de relever le défi.' : 'Le joueur visé doit relever le défi.'
   return (
-    <section className={`challenge-stage ${recentHistory.length ? 'has-history' : ''}`} aria-live="polite">
-      {recentHistory.length > 0 && (
+    <section className={`challenge-stage ${turned && recentHistory.length ? 'has-history' : ''}`} aria-live="polite">
+      {turned && recentHistory.length > 0 && (
         <div className="challenge-history" aria-label="Historique récent">
           {recentHistory.map((item, index) => (
             <div className="history-message" key={item.id ?? `${item.content}-${index}`}>
@@ -440,27 +443,48 @@ function Card({ state, act }) {
           ))}
         </div>
       )}
-      <div className={`challenge-card ${mine ? 'mine' : ''} card-enter card-reveal`}>
-        <div className="challenge-card-top">
-          <span className="tag">{KIND[card.kind]}</span>
-          <span className="challenge-count">{mine ? 'À TOI DE JOUER' : 'CARTE EN COURS'}</span>
-        </div>
-        <div className="challenge-card-content">
-          <div className="challenge-emoji" aria-hidden="true">{question ? '💬' : '🥂'}</div>
-          <p className="challenge-target">{mine ? 'C’est pour toi' : targetLabel(card.targets, players)}</p>
-          <h2 className="challenge-text">{card.content}</h2>
-        </div>
-        <div className="challenge-card-bottom">
-          <span>LE DIRECTEUR</span>
-          <span>✦</span>
+      <div className={`flip-card challenge-flip card-enter ${turned ? 'is-turned' : ''}`}>
+        <button
+          type="button"
+          className="flip-card-face flip-card-back card-back challenge-back"
+          onClick={() => setTurned(true)}
+          aria-label="Retourner la carte pour découvrir le défi ou la question"
+          aria-hidden={turned}
+          inert={turned}
+          tabIndex={turned ? -1 : 0}
+        >
+          <span className="card-back-brand">LE DIRECTEUR</span>
+          <span className="card-back-mark">?</span>
+          <span className="card-back-title">Une carte est tombée</span>
+          <span className="card-back-hint">Touche pour la retourner</span>
+        </button>
+        <div className="flip-card-face flip-card-front" aria-hidden={!turned} inert={!turned}>
+          <div className={`challenge-card ${question ? 'question' : 'defi'} ${mine ? 'mine' : ''}`}>
+            <div className="challenge-card-top">
+              <span className="tag">{KIND[card.kind]}</span>
+              <span className="challenge-count">{mine ? 'À TOI DE JOUER' : 'CARTE EN COURS'}</span>
+            </div>
+            <div className="challenge-card-content">
+              <div className="challenge-emoji" aria-hidden="true">{question ? '💬' : '🎭'}</div>
+              <p className="challenge-target">{targetText}</p>
+              <h2 className="challenge-text">{card.content}</h2>
+              <p className="challenge-instruction">{instruction}</p>
+            </div>
+            <div className="challenge-card-bottom">
+              <span>LE DIRECTEUR</span>
+              <span>✦</span>
+            </div>
+          </div>
         </div>
       </div>
-      <div className="challenge-actions">
-        {canFinish
-          ? <button className="btn primary challenge-done" onClick={() => act('finish_card', { p_card: card.id, p_skip: false })}>C’est fait ✓</button>
-          : <p className="muted center waiting-for-player">En attente du joueur concerné…</p>}
-        {mine && card.targets.length === 1 && !me.joker_used && <button className="btn challenge-skip" onClick={() => act('finish_card', { p_card: card.id, p_skip: true })}>Je passe · joker</button>}
-      </div>
+      {turned && (
+        <div className="challenge-actions card-enter">
+          {mine
+            ? <button className="btn primary challenge-done" onClick={() => act('finish_card', { p_card: card.id, p_skip: false })}>{question ? 'J’ai répondu ✓' : 'C’est fait ✓'}</button>
+            : <p className="muted center waiting-for-player">{question ? 'En attente de la réponse…' : 'En attente du joueur concerné…'}</p>}
+          {targeted && card.targets.length === 1 && !me.joker_used && <button className="btn challenge-skip" onClick={() => act('finish_card', { p_card: card.id, p_skip: true })}>Je passe · joker</button>}
+        </div>
+      )}
     </section>
   )
 }

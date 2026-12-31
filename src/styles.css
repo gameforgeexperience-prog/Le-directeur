@@ -48,12 +48,17 @@ input:focus,textarea:focus,select:focus { border-color:#8b5cf6; outline:none; }
 .challenge-card { position:relative; display:flex; flex:1; flex-direction:column; justify-content:space-between; min-height:clamp(390px,62dvh,720px); padding:22px 20px; overflow:hidden; text-align:center; background:#211a42; border:4px solid #8b5cf6; border-radius:30px; box-shadow:0 9px 0 #070512; }
 .challenge-card::before { content:""; position:absolute; inset:9px; border:1px solid rgba(184,145,255,.2); border-radius:20px; pointer-events:none; }
 .challenge-card.mine { border-color:#ffd23f; }
+.challenge-card.question { background:linear-gradient(155deg,#211a42,#17324a); border-color:#4fd8ff; }
+.challenge-card.question.mine { border-color:#4fd8ff; }
+.challenge-card.defi { background:linear-gradient(155deg,#211a42,#2b1745); }
+.challenge-card.defi.mine { border-color:#ffd23f; }
 .challenge-card-top,.challenge-card-bottom { position:relative; z-index:1; display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .challenge-count,.challenge-card-bottom { color:#b3a9d9; font-size:11px; font-weight:900; letter-spacing:.12em; }
 .challenge-card-content { position:relative; z-index:1; display:flex; flex:1; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:24px 0; }
 .challenge-emoji { font-size:clamp(48px,12vw,72px); line-height:1; filter:drop-shadow(0 5px 0 rgba(0,0,0,.2)); }
 .challenge-target { margin:0; color:#bdb2df; font-size:14px; font-weight:900; letter-spacing:.06em; text-transform:uppercase; }
 .challenge-text { max-width:100%; margin:0; color:#f6f2ff; font-size:clamp(29px,7.2vw,43px); font-weight:900; line-height:1.13; letter-spacing:-.035em; overflow-wrap:anywhere; text-wrap:balance; }
+.challenge-instruction { max-width:34ch; margin:0; color:#bdb2df; font-size:14px; line-height:1.35; text-wrap:balance; }
 .challenge-actions { display:flex; flex-direction:column; gap:9px; }
 .challenge-done { min-height:66px; font-size:20px; border-radius:20px; }
 .challenge-skip { min-height:48px; }
@@ -62,9 +67,22 @@ input:focus,textarea:focus,select:focus { border-color:#8b5cf6; outline:none; }
 .card-reveal { transform-origin:center; animation:card-flip-in .48s cubic-bezier(.2,.8,.2,1) both; backface-visibility:hidden; }
 @keyframes card-flip-in { from { opacity:0; transform:perspective(900px) rotateY(-72deg) scale(.96); } to { opacity:1; transform:perspective(900px) rotateY(0) scale(1); } }
 @keyframes card-arrive { from { opacity:0; transform:translateY(14px) rotate(-1deg) scale(.97); } to { opacity:1; transform:translateY(0) rotate(0) scale(1); } }
-@media (max-height:700px) { .challenge-card { min-height:clamp(330px,55dvh,520px); padding:16px; } .challenge-card-content { gap:10px; padding:14px 0; } .challenge-emoji { font-size:46px; } .challenge-text { font-size:clamp(26px,6vw,36px); } }
+.flip-card { display:grid; flex:1; perspective:1200px; }
+.flip-card-face { grid-area:1/1; min-width:0; backface-visibility:hidden; -webkit-backface-visibility:hidden; transition:transform .65s cubic-bezier(.2,.8,.2,1); }
+.flip-card-back { transform:rotateY(0); }
+.flip-card-front { display:flex; flex-direction:column; transform:rotateY(180deg); }
+.flip-card.is-turned .flip-card-back { transform:rotateY(-180deg); }
+.flip-card.is-turned .flip-card-front { transform:rotateY(0); }
+.flip-card-face[aria-hidden="true"] { pointer-events:none; }
+.flip-card-front > .challenge-card,.flip-card-front > .role-card { flex:1; }
+.challenge-flip { min-height:clamp(390px,62dvh,720px); }
+.challenge-stage.has-history .challenge-flip { min-height:clamp(320px,47dvh,520px); }
+.role-flip { min-height:48dvh; }
+@media (max-height:700px) { .challenge-flip { min-height:clamp(330px,55dvh,520px); } .challenge-card { min-height:clamp(330px,55dvh,520px); padding:16px; } .challenge-card-content { gap:10px; padding:14px 0; } .challenge-emoji { font-size:46px; } .challenge-text { font-size:clamp(26px,6vw,36px); } }
 .card.mine { border-color:#ffd23f; }
+.role-stage { display:flex; flex:1; flex-direction:column; gap:14px; }
 .role-card { min-height:48dvh; }
+.role-start { min-height:58px; }
 .role-back { width:100%; min-height:48dvh; }
 .role-card.card-enter,.role-back.card-enter { animation:role-reveal .55s cubic-bezier(.2,.8,.2,1) both; }
 .role-card.role-director { border-color:#ffd23f; }
@@ -75,7 +93,11 @@ input:focus,textarea:focus,select:focus { border-color:#8b5cf6; outline:none; }
 .reveal-card { border-color:#ffd23f; }
 .ranking-row { animation-duration:.35s; }
 @keyframes role-reveal { from { opacity:0; transform:translateY(18px) rotate(-2deg) scale(.96); } to { opacity:1; transform:translateY(0) rotate(0) scale(1); } }
-@media (prefers-reduced-motion: reduce) { .role-card.card-enter,.role-back.card-enter,.reveal-card,.ranking-row { animation:none; } }
+@media (prefers-reduced-motion: reduce) {
+  .flip-card { animation:none; }
+  .flip-card-face { transition:none; }
+  .role-card.card-enter,.role-back.card-enter,.reveal-card,.ranking-row { animation:none; }
+}
 .panel { display:flex; flex-direction:column; gap:10px; padding:12px; background:#211a42; border:2px solid #372c6b; border-radius:18px; }
 .on { border-color:#c6ff4a!important; }
 .pick { display:flex; flex-direction:column; align-items:flex-start; gap:6px; text-align:left; min-height:48px; }
