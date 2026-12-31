@@ -190,6 +190,15 @@ La base refuse ces actions dans une partie normale.
 
 Migration à appliquer : `supabase/migrations/20261231130000_test_tools_latecomers.sql`.
 
+## Tests de régression des cas limites
+
+Le fichier `supabase/tests/gameplay_edge_cases.sql` regroupe des tests SQL transactionnels pour :
+- vérifier qu'un joueur ne peut utiliser son joker qu'une seule fois par manche ;
+- vérifier qu'une proposition de devinette d'auteur n'accepte qu'une réponse par joueur ;
+- vérifier qu'un code de récupération permet de rattacher un joueur à une nouvelle session authentifiée.
+
+Pour les exécuter, ouvre le SQL Editor du projet Supabase, colle le contenu du fichier et lance-le. Le script se termine par `ROLLBACK` : les données de test ne sont pas conservées. Les résultats apparaissent sous forme de messages `PASS` dans les notices SQL.
+
 ## Simulateur automatique
 
 Le script `scripts/simulate-game.mjs` utilise les outils de test déjà protégés côté Supabase. Il crée un salon de test, ajoute des joueurs fictifs, fait démarrer les manches, vérifie que la pioche reste cachée aux innocents, envoie et termine les cartes, simule les votes, puis termine le salon.
