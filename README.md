@@ -85,6 +85,7 @@ Vite indique l'adresse locale à ouvrir, généralement http://localhost:5173.
 | `npm run dev` | Lance le serveur de développement Vite. |
 | `npm run build` | Compile l'application dans `dist/`. |
 | `npm run preview` | Sert localement la version compilée. |
+| `npm run simulate -- --players 4 --rounds 2` | Lance une simulation automatique avec 4 joueurs et 2 manches. |
 
 ## Configuration Supabase
 
@@ -187,6 +188,33 @@ Ouvre le jeu avec `?test=1`, crée une partie, puis touche **Passer cette partie
 La base refuse ces actions dans une partie normale.
 
 Migration à appliquer : `supabase/migrations/20261231130000_test_tools_latecomers.sql`.
+
+## Simulateur automatique
+
+Le script `scripts/simulate-game.mjs` utilise les outils de test déjà protégés côté Supabase. Il crée un salon de test, ajoute des joueurs fictifs, fait démarrer les manches, vérifie que la pioche reste cachée aux innocents, envoie et termine les cartes, simule les votes, puis termine le salon.
+
+Depuis la racine du projet, après avoir configuré `.env.local` :
+
+~~~bash
+npm run simulate -- --players 4 --rounds 2
+~~~
+
+Paramètres disponibles :
+- `--players` : nombre total de joueurs, de 2 à 20 (défaut : 4).
+- `--rounds` : nombre de manches, de 1 à 10 (défaut : 2).
+
+Le script accepte `VITE_SUPABASE_URL` et `VITE_SUPABASE_PUBLISHABLE_KEY`, déjà utilisés par l'application. Il utilise une session anonyme et les fonctions de test réservées au créateur du salon. Il ne faut donc pas utiliser une clé `service_role`.
+
+Une simulation réussie termine et ferme le salon créé. En cas d'échec, le salon de test est conservé et son code est affiché pour permettre une inspection dans l'application avec `?test=1`. Le script ne modifie pas les salons existants ni les parties réelles.
+
+Exemples :
+
+~~~bash
+npm run simulate -- --players 6 --rounds 3
+npm run simulate -- --players 8 --rounds 5
+~~~
+
+Le simulateur automatise le parcours serveur et les actions des bots. Il ne remplace pas encore un test visuel sur plusieurs téléphones (notifications, affichage, ergonomie et comportement du navigateur).
 
 ## Structure du dépôt
 
