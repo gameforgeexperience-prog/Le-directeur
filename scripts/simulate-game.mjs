@@ -86,7 +86,8 @@ try {
     current = await state()
     const debug = await rpc('get_debug_state', { p_code: roomCode })
     const debugRound = debug.rounds?.at(-1)
-    const directorId = debugRound?.director
+    const directorNickname = debugRound?.director
+    const directorId = debug.players?.find((p) => p.pseudo === directorNickname)?.id
     if (!directorId) fail(`Directeur introuvable pour la manche ${roundIndex}`)
 
     const innocent = current.players.find((p) => p.id !== directorId)
