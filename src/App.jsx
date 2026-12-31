@@ -18,7 +18,7 @@ export default function App() {
   }, [])
 
   if (!supabase) return <Shell><p className="panel">Supabase n’est pas configuré (voir le README).</p></Shell>
-  if (!code) return <Shell error={error}><Join enter={game.enter} /></Shell>
+  if (!code) return <Shell error={error}><Join enter={game.enter} recover={game.recover} /></Shell>
   if (!state) {
     return (
       <Shell error={error}>
@@ -39,9 +39,11 @@ function Shell({ children, error }) {
   )
 }
 
-function Join({ enter }) {
+function Join({ enter, recover }) {
   const [name, setName] = useState('')
   const [code, setCode] = useState(() => new URLSearchParams(window.location.search).get('room') || '')
+  const [recovering, setRecovering] = useState(false)
+  const [token, setToken] = useState('')
   const ok = name.trim().length > 0
   return (
     <>
@@ -51,9 +53,22 @@ function Join({ enter }) {
       <input id="name" value={name} maxLength={18} autoComplete="nickname" onChange={(e) => setName(e.target.value)} />
       <label htmlFor="code">Code de la partie (vide pour en créer une)</label>
       <input id="code" value={code} maxLength={8} autoCapitalize="characters" onChange={(e) => setCode(e.target.value.toUpperCase())} />
-      <button className="btn primary" disabled={!ok} onClick={() => enter(name.trim(), code.trim())}>
-        {code.trim() ? 'Rejoindre' : 'Créer la partie'}
-      </button>
+      {!recovering ? (
+        <>
+          <button className="btn primary" disabled={!ok} onClick={() => enter(name.trim(), code.trim())}>
+            {code.trim() ? 'Rejoindre' : 'Créer la partie'}
+          </button>
+          <button className="btn small" onClick={() => setRecovering(true)}>J’ai perdu ma session · récupérer ma partie</button>
+        </>
+      ) : (
+        <>
+          <p className="muted">Saisis le code de la partie, ton pseudo et ton code personnel de récupération.</p>
+          <label htmlFor="recovery-token">Code personnel de récupération</label>
+          <input id="recovery-token" value={token} onChange={(e) => setToken(e.target.value.trim())} autoComplete="off" />
+          <button className="btn primary" disabled={!ok || !code.trim() || token.trim().length !== 64} onClick={() => recover(code, name, token)}>Récupérer ma place</button>
+          <button className="btn small" onClick={() => setRecovering(false)}>Retour</button>
+        </>
+      )}
     </>
   )
 }
@@ -81,7 +96,7 @@ function useWakeLock(on) {
   }, [on])
 }
 
-function Game({ state, act, leave, testMode }) {
+function Game({ state, act, leave, testMode, recoveryCode, dismissRecoveryCode }) {
   const { room, round, card, guess, players, me } = state
   const [view, setView] = useState('home') // home | pool | scores | role
   const [directorPanel, setDirectorPanel] = useState(false)
@@ -129,6 +144,15 @@ function Game({ state, act, leave, testMode }) {
   return (
     <>
       {state.test && <p className="test-flag">PARTIE DE TEST</p>}
+      {recoveryCode && (
+        <section className="panel recovery-panel">
+          <h2 className="title">Garde ton code de récupération</h2>
+          <p className="muted">Si ton navigateur perd ta session, ce code te permettra de retrouver ton pseudo, ton rôle et tes points. Il ne sera plus affiché après fermeture de cet encadré.</p>
+          <code className="recovery-code">{recoveryCode}</code>
+          <button className="btn" onClick={() => navigator.clipboard?.writeText(recoveryCode)}>Copier mon code</button>
+          <button className="btn primary" onClick={dismissRecoveryCode}>J’ai sauvegardé mon code</button>
+        </section>
+      )}
       <header>
         {!between && state.role ? <button className="header-player" onClick={() => setView('role')}>◉ {me.name}</button> : <span className="header-player">◉ {me.name}</span>}
         <span className="header-meta">{round ? `Manche ${round.number} · ${myScore} pts` : `Code ${room.code}`}</span>

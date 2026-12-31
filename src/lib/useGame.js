@@ -2,12 +2,18 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase, storageSuffix } from './supabase.js'
 
 const CODE_KEY = `directeur-room${storageSuffix}`
-const read = () => { try { return localStorage.getItem(CODE_KEY) } catch { return null } }
-const write = (value) => {
+const tokenKey = (roomCode) => `directeur-recovery-${String(roomCode).toUpperCase()}${storageSuffix}`
+const read = (key) => { try { return localStorage.getItem(key) } catch { return null } }
+const write = (key, value) => {
   try {
-    if (value) localStorage.setItem(CODE_KEY, value)
-    else localStorage.removeItem(CODE_KEY)
+    if (value) localStorage.setItem(key, value)
+    else localStorage.removeItem(key)
   } catch { /* Storage may be unavailable in private/restricted browsing. */ }
+}
+const makeRecoveryToken = () => {
+  const bytes = new Uint8Array(32)
+  crypto.getRandomValues(bytes)
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
 // Avoid two tabs/components starting anonymous sign-in at the same time.
@@ -37,9 +43,10 @@ async function signIn() {
 }
 
 export function useGame() {
-  const [code, setCode] = useState(read)
+  const [code, setCode] = useState(() => read(CODE_KEY))
   const [state, setState] = useState(null)
   const [error, setError] = useState('')
+  const [recoveryCode, setRecoveryCode] = useState('')
   const channel = useRef(null)
   const refreshSequence = useRef(0)
 
@@ -55,7 +62,6 @@ export function useGame() {
         try { debug = await rpc('get_debug_state', { p_code: code }) }
         catch (e) { debug = { error: e.message } }
       }
-      // A slower, older request must never overwrite a newer room snapshot.
       if (sequence === refreshSequence.current) {
         setState({ ...visibleState, ...(testMode ? { debug } : {}) })
         setError('')
@@ -74,14 +80,11 @@ export function useGame() {
       .subscribe()
     channel.current = ch
     refresh()
-
-    // Broadcast is the fast path. Polling is a fallback for missed events and game timers.
     const poll = setInterval(() => { if (!disposed) refresh() }, 2500)
     const onVisibilityChange = () => {
       if (!document.hidden && !disposed) refresh()
     }
     document.addEventListener('visibilitychange', onVisibilityChange)
-
     return () => {
       disposed = true
       refreshSequence.current += 1
@@ -100,10 +103,8 @@ export function useGame() {
     }
     try {
       await rpc(name, { p_room: state.room.id, ...args })
-      // The database action succeeded even if the optional broadcast cannot be sent.
-      try {
-        await channel.current?.send({ type: 'broadcast', event: 'refresh', payload: {} })
-      } catch { /* Polling and the local refresh remain as fallback. */ }
+      try { await channel.current?.send({ type: 'broadcast', event: 'refresh', payload: {} }) }
+      catch { /* Polling and the local refresh remain as fallback. */ }
       await refresh()
       return true
     } catch (e) {
@@ -119,7 +120,11 @@ export function useGame() {
       const next = joinCode
         ? await rpc('join_room', { p_code: joinCode, p_nickname: nickname })
         : await rpc('create_room', { p_nickname: nickname })
-      write(next)
+      const token = read(tokenKey(next)) || makeRecoveryToken()
+      await rpc('set_player_recovery_token', { p_code: next, p_token: token })
+      write(tokenKey(next), token)
+      write(CODE_KEY, next)
+      setRecoveryCode(token)
       setState(null)
       setCode(next)
     } catch (e) {
@@ -127,13 +132,34 @@ export function useGame() {
     }
   }
 
+  const recover = async (roomCode, nickname, token) => {
+    setError('')
+    try {
+      await signIn()
+      const next = await rpc('recover_player', {
+        p_code: roomCode.trim().toUpperCase(),
+        p_nickname: nickname.trim(),
+        p_token: token.trim().toLowerCase(),
+      })
+      write(tokenKey(next), token.trim().toLowerCase())
+      write(CODE_KEY, next)
+      setRecoveryCode('')
+      setState(null)
+      setCode(next)
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+
+  const dismissRecoveryCode = () => setRecoveryCode('')
   const leave = () => {
-    write(null)
+    write(CODE_KEY, null)
     refreshSequence.current += 1
     setCode(null)
     setState(null)
     setError('')
+    setRecoveryCode('')
   }
 
-  return { code, state, error, act, enter, leave }
+  return { code, state, error, act, enter, recover, leave, recoveryCode, dismissRecoveryCode }
 }
