@@ -29,15 +29,8 @@ jobs:
           node-version: 22
       - name: Installer les dépendances
         run: npm install --no-audit --no-fund
-      - name: Vérifier la configuration Supabase
-        env:
-          SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          SUPABASE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
-        run: |
-          test -n "$SUPABASE_URL" || { echo "::error::Variable VITE_SUPABASE_URL absente dans Settings > Secrets and variables > Actions > Variables."; exit 1; }
-          test -n "$SUPABASE_KEY" || { echo "::error::Variable VITE_SUPABASE_PUBLISHABLE_KEY absente dans Settings > Secrets and variables > Actions > Variables."; exit 1; }
       - name: Simuler une partie
         env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_SUPABASE_URL: https://ghtchwlhmbrvhfcsigje.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_9wEpwkLIlFChbcCQBm8X6A_TGKs_gv2
         run: npm run simulate -- --players "${{ inputs.players }}" --rounds "${{ inputs.rounds }}"
