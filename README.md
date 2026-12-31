@@ -7,7 +7,7 @@
 ## Démarrage rapide
 
 1. Configure Supabase (voir [Configuration Supabase](#configuration-supabase)).
-2. Applique les deux migrations SQL dans l'ordre si elles ne sont pas déjà présentes.
+2. Applique toutes les migrations SQL dans l'ordre si elles ne sont pas déjà présentes.
 3. Configure les variables GitHub Actions pour le déploiement.
 4. Déploie l'application et teste d'abord avec plusieurs onglets, puis avec plusieurs téléphones.
 
@@ -53,7 +53,7 @@
 ~~~bash
 git clone https://github.com/gameforgeexperience-prog/Le-directeur.git
 cd Le-directeur
-npm install
+npm ci
 ~~~
 
 Crée le fichier d'environnement local :
@@ -85,6 +85,7 @@ Vite indique l'adresse locale à ouvrir, généralement http://localhost:5173.
 | `npm run dev` | Lance le serveur de développement Vite. |
 | `npm run build` | Compile l'application dans `dist/`. |
 | `npm run preview` | Sert localement la version compilée. |
+| `npm test` | Lance les tests automatisés sans dépendance externe. |
 | `npm run simulate -- --players 4 --rounds 2` | Lance une simulation automatique avec 4 joueurs et 2 manches. |
 
 ## Configuration Supabase
@@ -108,10 +109,12 @@ Dans **SQL Editor**, exécute les fichiers dans cet ordre, uniquement s'ils ne s
 3. `supabase/migrations/20261230233000_test_mode_no_player_limits.sql`
 4. `supabase/migrations/20261231000000_director_live.sql`
 5. `supabase/migrations/20261231130000_test_tools_latecomers.sql`
-6. `supabase/migrations/20261231150000_weighted_random_director.sql`
-7. `supabase/migrations/20261231160000_weighted_director_selection.sql`
-8. `supabase/migrations/20261231170000_manual_end_game.sql`
-9. `supabase/migrations/20261231180000_host_start_round.sql`
+6. `supabase/migrations/20261231150000_player_recovery_codes.sql`
+7. `supabase/migrations/20261231150000_weighted_random_director.sql`
+8. `supabase/migrations/20261231160000_weighted_director_selection.sql`
+9. `supabase/migrations/20261231170000_manual_end_game.sql`
+10. `supabase/migrations/20261231180000_host_start_round.sql`
+11. `supabase/migrations/20261231190000_enable_private_rls.sql`
 
 La première crée les tables, les types et le stockage privé des rôles. La seconde ajoute les fonctions RPC utilisées par l'application et les colonnes du déroulement des manches.
 
@@ -199,6 +202,8 @@ Le fichier `supabase/tests/gameplay_edge_cases.sql` regroupe des tests SQL trans
 
 Pour les exécuter, ouvre le SQL Editor du projet Supabase, colle le contenu du fichier et lance-le. Le script se termine par `ROLLBACK` : les données de test ne sont pas conservées. Les résultats apparaissent sous forme de messages `PASS` dans les notices SQL.
 
+Les tests automatisés sans dépendance externe se lancent avec `npm test`. Ils couvrent les options du simulateur, la présence du lockfile, l’utilisation de `npm ci` dans les workflows, l’absence de configuration Supabase en dur et la documentation des migrations.
+
 ## Simulateur automatique
 
 Le script `scripts/simulate-game.mjs` utilise les outils de test déjà protégés côté Supabase. Il crée un salon de test, ajoute des joueurs fictifs, fait démarrer les manches, vérifie que la pioche reste cachée aux innocents, envoie et termine les cartes, simule les votes, puis termine le salon.
@@ -245,8 +250,12 @@ Le workflow utilise les variables de dépôt `VITE_SUPABASE_URL` et `VITE_SUPABA
 .
 ├── .github/
 │   └── workflows/
-│       └── deploy-pages.yml
-├── public/
+│       ├── ci.yml
+│       ├── deploy-pages.yml
+│       └── simulate-game.yml
+├── scripts/
+│   ├── simulate-game.mjs
+│   └── simulation-options.mjs
 ├── src/
 │   ├── lib/
 │   │   ├── sound.js
@@ -256,19 +265,23 @@ Le workflow utilise les variables de dépôt `VITE_SUPABASE_URL` et `VITE_SUPABA
 │   ├── main.jsx
 │   └── styles.css
 ├── supabase/
-│   └── migrations/
-│       ├── 20261230163853_initial_game_schema.sql
-│       └── 20261230220000_gameplay.sql
+│   ├── migrations/
+│   └── tests/
+│       └── gameplay_edge_cases.sql
+├── tests/
+│   ├── audit.test.mjs
+│   └── simulation-options.test.mjs
 ├── .env.example
 ├── index.html
 ├── package.json
+├── package-lock.json
 └── vite.config.js
 ~~~
 
 ## Sécurité et limites connues
 
 - Les huit tables du schéma `public` ont RLS activé et aucune politique directe : le navigateur doit passer par les fonctions RPC prévues.
-- Les rôles secrets sont stockés dans `private.round_roles`, dans un schéma dont l'accès est retiré à `anon` et `authenticated`. La table n'a toutefois pas encore RLS activé : c'est un durcissement de sécurité restant à faire.
+- Les rôles secrets sont stockés dans `private.round_roles`, avec RLS activé et accès retiré à `anon` et `authenticated`.
 - Les fonctions RPC exposées utilisent `SECURITY DEFINER` pour effectuer les opérations contrôlées côté base. Elles vérifient l'identité et l'appartenance au salon pour les actions de jeu.
 - Les clés secrètes Supabase ne doivent jamais être exposées dans l'application.
 - Le jeu doit encore être testé sur plusieurs vrais appareils : authentification anonyme, synchronisation, délais, rôles secrets et reprise après fermeture d'un onglet.
