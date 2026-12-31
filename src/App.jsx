@@ -135,7 +135,7 @@ function Game({ state, act, leave, testMode }) {
       </header>
       {card && !between && <button className="banner" onClick={() => setView('home')}>🔔 Nouvelle carte</button>}
       {body}
-      {view === 'home' && <RankingPreview players={players} me={me} />}
+      {view === 'home' && !between && <RankingPreview players={players} me={me} />}
       <div className="grow" />
       {view !== 'home' && <button className="btn back-btn" onClick={() => { setView('home'); setDirectorPanel(false) }}>Retour au jeu</button>}
       <nav>
@@ -254,7 +254,7 @@ function Pool({ state, act, draft, setDraft, directorPanel = false }) {
       </div>
       <div className="row">
         <button className={`btn ${tab === 'write' ? 'selected' : ''}`} onClick={() => setTab('write')}>Écrire</button>
-        <button className={`btn ${tab === 'cards' ? 'selected' : ''}`} onClick={() => setTab('cards')}>{state.role === 'director' ? 'Cartes à envoyer' : 'Mes cartes'}</button>
+        {(state.role !== 'director' || directorPanel) && <button className={`btn ${tab === 'cards' ? 'selected' : ''}`} onClick={() => setTab('cards')}>{state.role === 'director' ? 'Cartes à envoyer' : 'Mes cartes'}</button>}
       </div>
       {tab === 'cards' ? (
         state.pool ? <Send state={state} act={act} /> : <MyCards cards={state.my_cards} />
