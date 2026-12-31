@@ -170,9 +170,17 @@ Pour simuler plusieurs joueurs sur un même ordinateur, ouvre cinq onglets avec 
 
 Chaque onglet utilise un espace de stockage de session distinct. Pour un vrai test, utilise ensuite plusieurs téléphones et navigateurs différents.
 
-## Mode test temporaire
+## Mode test
 
-Pour afficher les données de diagnostic (joueurs, rôles, cartes, auteurs, votes et scores), ouvre le jeu avec `?test=1` dans l'adresse, par exemple `https://gameforgeexperience-prog.github.io/Le-directeur/?test=1`. Ce panneau est réservé au créateur du salon. Il révèle volontairement les informations secrètes de la partie et sera retiré après validation.
+Ouvre le jeu avec `?test=1`, crée une partie, puis touche **Passer cette partie en test** (possible seulement avant la première manche). Un bandeau « PARTIE DE TEST » s'affiche chez tous. Le créateur peut alors :
+
+- ajouter des joueurs fictifs et les faire jouer (prêt, cartes, devinette, vote) ;
+- jouer à la place de n'importe quel joueur ;
+- valider une carte, passer une attente, voir rôles et auteurs.
+
+La base refuse ces actions dans une partie normale.
+
+Migration à appliquer : `supabase/migrations/20261231130000_test_tools_latecomers.sql`.
 
 ## Structure du dépôt
 

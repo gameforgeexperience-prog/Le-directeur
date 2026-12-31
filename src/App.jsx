@@ -83,7 +83,7 @@ function useWakeLock(on) {
 
 function Game({ state, act, leave, testMode }) {
   const { room, round, card, guess, players, me } = state
-  const [view, setView] = useState('home') // home | pool | scores | role | diagnostic
+  const [view, setView] = useState('home') // home | pool | scores | role
   // Kept here so an incoming card does not erase what is being written.
   const [draft, setDraft] = useState({ text: '', kind: 'solo', targets: [] })
   const [hidden, setHidden] = useState(false)
@@ -103,9 +103,8 @@ function Game({ state, act, leave, testMode }) {
   if (hidden) return <button className="blackout" onClick={() => setHidden(false)} aria-label="Réafficher" />
 
   let body
-  if (view === 'diagnostic' && testMode) body = <Diagnostic state={state} />
-  else if (view === 'pool') body = <Pool state={state} act={act} draft={draft} setDraft={setDraft} />
-  else if (view === 'scores') body = <Scores players={players} me={me} />
+  if (view === 'pool') body = <Pool state={state} act={act} draft={draft} setDraft={setDraft} />
+  else if (view === 'scores') body = <Scores players={players} me={me} code={room.code} />
   else if (view === 'role') body = <Role state={state} go={setView} />
   else if (between) body = <Lobby state={state} act={act} leave={leave} />
   else if (status === 'voting') body = <Vote state={state} act={act} />
@@ -115,6 +114,7 @@ function Game({ state, act, leave, testMode }) {
 
   return (
     <>
+      {state.test && <p className="test-flag">PARTIE DE TEST</p>}
       <header>
         <span>{me.name}</span>
         <span className="muted">{round ? `Manche ${round.number} / ${players.length}` : `Code ${room.code}`}</span>
@@ -123,13 +123,13 @@ function Game({ state, act, leave, testMode }) {
       {body}
       <div className="grow" />
       {view !== 'home' && <button className="btn" onClick={() => setView('home')}>Retour</button>}
-      {testMode && <button className="btn" onClick={() => setView('diagnostic')}>Diagnostic (test)</button>}
       <nav>
         <button className="btn" onClick={() => setView('pool')}>Pioche</button>
         <button className="btn" onClick={() => setView('scores')}>Scores</button>
         {!between && <button className="btn" onClick={() => setView('role')}>Mon rôle</button>}
       </nav>
       <button className="btn quiet" onClick={() => { setView('home'); setHidden(true) }}>Masquer</button>
+      {testMode && <TestPanel state={state} act={act} />}
     </>
   )
 }
@@ -366,10 +366,11 @@ function Vote({ state, act }) {
   )
 }
 
-function Scores({ players, me }) {
+function Scores({ players, me, code }) {
   return (
     <>
       <h2 className="title">Classement</h2>
+      <p className="muted center">Code pour les retardataires : <b>{code}</b></p>
       <ul>
         {[...players].sort((a, b) => b.score - a.score).map((p, i) => (
           <li key={p.id} className={p.id === me.id ? 'on' : ''}><span>{i + 1}. {p.name}</span><b>{p.score}</b></li>
@@ -379,13 +380,35 @@ function Scores({ players, me }) {
   )
 }
 
-
-function Diagnostic({ state }) {
+// Only rendered with ?test=1; the database refuses these actions outside a test room.
+function TestPanel({ state, act }) {
+  const { me, players, round } = state
+  if (!state.test) {
+    return (
+      <section className="panel">
+        <p className="muted">Mode test : à activer avant la première manche.</p>
+        <button className="btn small" onClick={() => act('test_enable', {})}>Passer cette partie en test</button>
+      </section>
+    )
+  }
+  const director = state.debug?.rounds?.at(-1)?.director
   return (
-    <section className="panel">
-      <h2 className="title">Diagnostic de la partie</h2>
-      <p className="muted">Données détaillées réservées au créateur du salon.</p>
-      <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: '0.75rem', maxHeight: '65vh', overflow: 'auto' }}>{JSON.stringify(state.debug ?? { message: 'Données de diagnostic indisponibles.' }, null, 2)}</pre>
-    </section>
+    <details className="panel">
+      <summary>Outils de test · tu joues {me.name}</summary>
+      <p className="muted">Directeur : {round ? director ?? '…' : 'pas encore tiré'}</p>
+      <div className="chips">
+        {players.map((p) => (
+          <button key={p.id} className={p.id === me.id ? 'on' : ''} onClick={() => act('test_play_as', { p_player: p.id })}>{p.name}</button>
+        ))}
+      </div>
+      <button className="btn small" onClick={() => act('test_add_player', {})}>+ Joueur fictif</button>
+      <button className="btn small" onClick={() => act('test_action', { p_what: 'bots' })}>Faire jouer les fictifs</button>
+      <button className="btn small" onClick={() => act('test_action', { p_what: 'finish' })}>Valider la carte</button>
+      <button className="btn small" onClick={() => act('test_action', { p_what: 'skip' })}>Passer l’attente</button>
+      <details>
+        <summary>Tous les secrets</summary>
+        <pre className="debug">{JSON.stringify(state.debug ?? {}, null, 2)}</pre>
+      </details>
+    </details>
   )
 }
