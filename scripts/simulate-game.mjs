@@ -147,7 +147,10 @@ try {
 
     if (roundIndex < roundsCount) {
       await forceBots()
-      await rpc('start_next_round', { p_room: roomId })
+      // Bots are marked ready by the test helper; the host must use the
+      // real readiness RPC to trigger the next round, just like the app.
+      await impersonate(hostId)
+      await rpc('set_ready', { p_room: roomId, p_ready: true })
       current = await state()
       if (current.round?.number !== roundIndex + 1 || current.round.status !== 'active') {
         fail(`Impossible de démarrer la manche ${roundIndex + 1}`)
