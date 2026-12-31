@@ -1,25 +1,23 @@
 #!/usr/bin/env node
 import { createClient } from '@supabase/supabase-js'
+import { readSimulationOptions } from './simulation-options.mjs'
 
 const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL
 const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY
-const option = (name, fallback) => {
-  const index = process.argv.indexOf(`--${name}`)
-  return index >= 0 ? process.argv[index + 1] : fallback
+let playersCount
+let roundsCount
+
+try {
+  const options = readSimulationOptions()
+  playersCount = options.playersCount
+  roundsCount = options.roundsCount
+} catch (error) {
+  console.error(error.message)
+  process.exit(1)
 }
-const playersCount = Number(option('players', process.env.SIM_PLAYERS || 4))
-const roundsCount = Number(option('rounds', process.env.SIM_ROUNDS || 2))
 
 if (!url || !key) {
-  console.error('Configuration manquante : renseigne VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY dans .env.local.')
-  process.exit(1)
-}
-if (!Number.isInteger(playersCount) || playersCount < 2 || playersCount > 20) {
-  console.error('SIM_PLAYERS doit être un nombre entier entre 2 et 20.')
-  process.exit(1)
-}
-if (!Number.isInteger(roundsCount) || roundsCount < 1 || roundsCount > 10) {
-  console.error('SIM_ROUNDS doit être un nombre entier entre 1 et 10.')
+  console.error('Configuration manquante : renseigne VITE_SUPABASE_URL et VITE_SUPABASE_PUBLISHABLE_KEY dans .env.local.')
   process.exit(1)
 }
 
