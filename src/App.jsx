@@ -200,10 +200,10 @@ function Lobby({ state, act, leave }) {
     <>
       {showReveal && (
         <>
-          <div className="card card-enter reveal-card">
+          <div className={`card card-enter reveal-card ${reveal.found ? 'found' : 'missed'}`}>
             <p className="muted">Le Directeur était</p>
-            <h2 className="big">{players.find((p) => p.id === reveal.director)?.name}</h2>
-            <p>{reveal.found ? 'Démasqué !' : 'Pas démasqué : +4'}</p>
+            <h2 className="big reveal-name">{players.find((p) => p.id === reveal.director)?.name}</h2>
+            <p className={`reveal-result ${reveal.found ? 'found' : 'missed'}`}>{reveal.found ? 'Démasqué !' : 'Pas démasqué : +4'}</p>
           </div>
           <h2 className="title">Classement · Manche {round.number}</h2>
         </>
@@ -217,12 +217,12 @@ function Lobby({ state, act, leave }) {
         </div>
       )}
       {showRanking && (
-        <ul>
+        <ul className="ranking-list">
           {(round ? ranking : players).map((p, index) => (
             <li key={p.id} className="card-enter ranking-row" style={{ animationDelay: `${index * 70}ms` }}>
-              <span>{p.name}</span>
+              <span className="ranking-name"><span className="ranking-position">{index + 1}.</span><span>{p.name}</span></span>
               <span>
-                {round && <b>{reveal?.points[p.id] > 0 ? '+' : ''}{reveal?.points[p.id] ?? 0} · {p.score} pts </b>}
+                {round && <b className="ranking-score">{reveal?.points[p.id] > 0 ? '+' : ''}{reveal?.points[p.id] ?? 0} · {p.score} pts </b>}
                 {!finished && (p.ready ? '✓' : '…')}
               </span>
             </li>
@@ -508,13 +508,13 @@ function Vote({ state, act }) {
   const { vote, players, me, round } = state
   const left = useSecondsLeft(round.vote_ends_at, state.now)
   const [choice, setChoice] = useState(null)
-  if (vote.mine) return <div className="card"><h2 className="title">A voté ✓</h2><p className="muted">{vote.count} / {players.length}</p></div>
+  if (vote.mine) return <div className="card card-enter vote-confirmation" aria-live="polite"><h2 className="title">A voté ✓</h2><p className="muted">{vote.count} / {players.length}</p></div>
   return (
     <>
       <h2 className="title">Qui est le Directeur ? <span className="timer">{left}</span></h2>
       <div className="grid">
         {players.filter((p) => p.id !== me.id).map((p) => (
-          <button key={p.id} className={`btn ${choice === p.id ? 'selected' : ''}`} onClick={() => setChoice(p.id)}>{p.name}</button>
+          <button key={p.id} className={`btn vote-choice ${choice === p.id ? 'selected' : ''}`} aria-pressed={choice === p.id} onClick={() => setChoice(p.id)}>{p.name}{choice === p.id ? ' ✓' : ''}</button>
         ))}
       </div>
       <button className="btn primary" disabled={!choice} onClick={() => act('vote_director', { p_player: choice })}>Voter</button>
@@ -528,7 +528,7 @@ function RankingPreview({ players, me }) {
     <details className="ranking-preview">
       <summary>🏆 Classement · {ranking.length} joueurs</summary>
       <ol>
-        {ranking.map((p, i) => <li key={p.id} className={p.id === me.id ? 'is-me' : ''}><span>{i + 1}. {p.name}</span><b>{p.score} pts</b></li>)}
+        {ranking.map((p, i) => <li key={p.id} className={`card-enter ranking-row ${p.id === me.id ? 'is-me' : ''}`}><span>{i + 1}. {p.name}</span><b className="ranking-score">{p.score} pts</b></li>)}
       </ol>
     </details>
   )
@@ -541,7 +541,7 @@ function Scores({ players, me, code }) {
       <p className="muted center">Code pour les retardataires : <b>{code}</b></p>
       <ul>
         {[...players].sort((a, b) => b.score - a.score).map((p, i) => (
-          <li key={p.id} className={p.id === me.id ? 'on' : ''}><span>{i + 1}. {p.name}</span><b>{p.score}</b></li>
+          <li key={p.id} className={`card-enter ranking-row ${p.id === me.id ? 'on' : ''}`}><span>{i + 1}. {p.name}</span><b className="ranking-score">{p.score}</b></li>
         ))}
       </ul>
     </>

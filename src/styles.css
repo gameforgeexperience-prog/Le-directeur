@@ -91,12 +91,30 @@ input:focus,textarea:focus,select:focus { border-color:#8b5cf6; outline:none; }
 .role-innocent .big { color:#4fd8ff; }
 .role-icon { font-size:clamp(44px,12vw,64px); line-height:1; }
 .reveal-card { border-color:#ffd23f; }
+.reveal-card.card-enter { animation:card-arrive .42s cubic-bezier(.2,.8,.2,1) both,reveal-glow 1.4s ease-out both; }
+.reveal-card.found { border-color:#c6ff4a; }
+.reveal-name { animation:reveal-name .6s cubic-bezier(.2,.8,.2,1) both; }
+.reveal-result { display:inline-block; padding:6px 12px; border-radius:999px; color:#140f2a; font-weight:900; animation:result-pop .45s .2s both; }
+.reveal-result.found { background:#c6ff4a; }
+.reveal-result.missed { background:#ffd23f; }
+.ranking-list { display:flex; flex-direction:column; gap:8px; }
 .ranking-row { animation-duration:.35s; }
+.ranking-name { display:flex; align-items:center; gap:7px; min-width:0; overflow-wrap:anywhere; }
+.ranking-position { color:#ffd23f; font-weight:900; }
+.ranking-score { display:inline-block; white-space:nowrap; animation:score-pop .45s .2s both; }
+.vote-confirmation { border-color:#c6ff4a; }
+.vote-choice { transition:transform .18s ease,background .18s ease; }
+.vote-choice[aria-pressed="true"] { transform:translateY(-2px); }
+@keyframes reveal-glow { 0%,100% { filter:drop-shadow(0 0 0 rgba(255,210,63,0)); } 50% { filter:drop-shadow(0 0 18px rgba(255,210,63,.35)); } }
+@keyframes reveal-name { from { opacity:0; transform:scale(.75) rotate(-4deg); } to { opacity:1; transform:scale(1) rotate(0); } }
+@keyframes result-pop { from { opacity:0; transform:scale(.8); } to { opacity:1; transform:scale(1); } }
+@keyframes score-pop { 0% { opacity:0; transform:translateY(6px) scale(.85); } 70% { transform:translateY(0) scale(1.08); } 100% { opacity:1; transform:translateY(0) scale(1); } }
 @keyframes role-reveal { from { opacity:0; transform:translateY(18px) rotate(-2deg) scale(.96); } to { opacity:1; transform:translateY(0) rotate(0) scale(1); } }
 @media (prefers-reduced-motion: reduce) {
   .flip-card { animation:none; }
   .flip-card-face { transition:none; }
-  .role-card.card-enter,.role-back.card-enter,.reveal-card,.ranking-row { animation:none; }
+  .role-card.card-enter,.role-back.card-enter,.reveal-card.card-enter,.reveal-name,.reveal-result,.ranking-row,.ranking-score,.vote-confirmation { animation:none; }
+  .vote-choice { transition:none; }
 }
 .panel { display:flex; flex-direction:column; gap:10px; padding:12px; background:#211a42; border:2px solid #372c6b; border-radius:18px; }
 .on { border-color:#c6ff4a!important; }
