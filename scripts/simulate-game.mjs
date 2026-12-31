@@ -151,7 +151,7 @@ try {
 
     if (roundIndex < roundsCount) {
       await forceBots()
-      await rpc('set_ready', { p_room: roomId, p_ready: true })
+      await rpc('start_next_round', { p_room: roomId })
       current = await state()
       if (current.round?.number !== roundIndex + 1 || current.round.status !== 'active') {
         fail(`Impossible de démarrer la manche ${roundIndex + 1}`)

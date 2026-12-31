@@ -15,7 +15,7 @@
 
 - Aucun minimum ni maximum de joueurs ; 3 ou 5 cartes par manche.
 - Le rôle de Directeur est tiré secrètement à chaque manche ; les passages dans les cinq dernières manches réduisent sa probabilité sans exclure un joueur, donc les doublons sont possibles.
-- Entre deux manches, le classement est animé pendant 7 secondes, puis une carte de rôle d’attente face cachée s’affiche ; quand tous les joueurs sont prêts, la nouvelle carte de rôle apparaît et se retourne au toucher.
+- Entre deux manches, le classement est animé pendant 7 secondes, puis une carte de rôle d’attente face cachée s’affiche ; quand tous les joueurs sont prêts ou que l’hôte lance la manche, la nouvelle carte de rôle apparaît et se retourne au toucher.
 - L’hôte peut terminer manuellement la soirée entre deux manches ; le classement final s’affiche alors pour tout le groupe.
 - La carte suivante attend la fin de la carte en cours et de sa fenêtre de devinette.
 - Un seul vote correct suffit à démasquer le Directeur.
@@ -111,6 +111,7 @@ Dans **SQL Editor**, exécute les fichiers dans cet ordre, uniquement s'ils ne s
 6. `supabase/migrations/20261231150000_weighted_random_director.sql`
 7. `supabase/migrations/20261231160000_weighted_director_selection.sql`
 8. `supabase/migrations/20261231170000_manual_end_game.sql`
+9. `supabase/migrations/20261231180000_host_start_round.sql`
 
 La première crée les tables, les types et le stockage privé des rôles. La seconde ajoute les fonctions RPC utilisées par l'application et les colonnes du déroulement des manches.
 
